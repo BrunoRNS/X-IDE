@@ -265,6 +265,11 @@ def main() -> None:
         help="bundle to build (default: all)",
     )
     parser.add_argument("--version", default=project_version(), help="release version")
+    parser.add_argument(
+        "--platforms",
+        default="",
+        help="accepted for backwards compatibility (images are pulled, not bundled)",
+    )
     parser.add_argument("--output-dir", default="dist", help="bundle output directory")
     parser.add_argument(
         "--compile-launchers", action="store_true",
