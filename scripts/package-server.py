@@ -6,7 +6,8 @@ registry and start the stack with Docker Compose, so no image archives are
 bundled. Four bundles are produced:
 
   xide-server-full-<version>.zip      server + Ollama + MySQL
-  xide-server-site-<version>.zip      server only (database is external)
+  xide-server-site-<version>.zip      HTTP site only (database is external)
+  xide-server-server-<version>.zip    pure server (Java + Nginx, DB via .env)
   xide-server-ai-<version>.zip        Ollama service
   xide-server-database-<version>.zip  standalone MySQL 8.4
 
@@ -35,12 +36,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "infra" / "release"
 
-VARIANTS = ("full", "site", "ai", "database")
+VARIANTS = ("full", "site", "server", "ai", "database")
 TARGET_OSES = ("linux", "macos", "windows")
 
 BUNDLE_COMPOSE = {
     "full": "compose.full.yaml",
     "site": "compose.site.yaml",
+    "server": "compose.server.yaml",
     "ai": "compose.ai.yaml",
     "database": "compose.database.yaml",
 }
@@ -48,6 +50,7 @@ BUNDLE_COMPOSE = {
 BUNDLE_README = {
     "full": "README.full.md",
     "site": "README.site.md",
+    "server": "README.server.md",
     "ai": "README.ai.md",
     "database": "README.database.md",
 }

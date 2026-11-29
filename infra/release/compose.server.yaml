@@ -1,0 +1,36 @@
+# Pure server: Javalin + Nginx (HTTP + WebSocket) on Java 17, no bundled
+# database or AI. Point DB_HOST at an external MySQL 8.4 server via .env.
+name: xide-server
+
+services:
+  server:
+    image: ${XIDE_SERVER_IMAGE:-luisotavio13/xide:latest}
+    restart: unless-stopped
+    environment:
+      XIDE_SERVER_ROLE: ${XIDE_SERVER_ROLE:-full}
+      SERVER_PORT: "8081"
+      TLS_HOST: ${TLS_HOST:-localhost}
+      TLS_HOST_AUTO: ${TLS_HOST_AUTO:-}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      DB_HOST: ${DB_HOST:?Set DB_HOST in .env to the database host}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
+      # Plain HTTP ports used by the Class page to host folders for students.
+      - "${BIND_ADDRESS:-127.0.0.1}:${CLASSROOM_PORT_RANGE:-8083-8102}:${CLASSROOM_PORT_RANGE:-8083-8102}"
+    volumes:
+      - tls_certs:/etc/nginx/certs
+      - uploads_data:/opt/xide/uploads
+    networks:
+      - xide-network
+
+volumes:
+  tls_certs:
+  uploads_data:
+
+networks:
+  xide-network:
+    external: true

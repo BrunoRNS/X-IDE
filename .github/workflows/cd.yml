@@ -180,7 +180,7 @@ jobs:
         run: |
           cp client-jar/client-all.jar "dist/xide-client-all-${{ github.ref_name }}.jar"
 
-      # Download the 4 server ZIP bundles (full, site, ai, database).
+      # Download the 5 server ZIP bundles (full, site, server, ai, database).
       - name: Download server bundles
         uses: actions/download-artifact@v8
         with:
@@ -204,7 +204,7 @@ jobs:
           echo ""
           echo "Client bundles: $CLIENT_ZIPS / 8"
           echo "Fat client JARs: $CLIENT_JARS / 1"
-          echo "Server bundles: $SERVER_ZIPS / 4"
+          echo "Server bundles: $SERVER_ZIPS / 5"
 
           if [ "$CLIENT_ZIPS" -ne 8 ]; then
             echo "::error::Expected 8 client bundles, found $CLIENT_ZIPS."
@@ -216,15 +216,15 @@ jobs:
             exit 1
           fi
 
-          for variant in full site ai database; do
+          for variant in full site server ai database; do
             if [ ! -f "dist/xide-server-${variant}-${{ github.ref_name }}.zip" ]; then
               echo "::error::Missing xide-server-${variant}-${{ github.ref_name }}.zip"
               exit 1
             fi
           done
 
-          if [ "$SERVER_ZIPS" -ne 4 ]; then
-            echo "::error::Expected 4 server bundles, found $SERVER_ZIPS."
+          if [ "$SERVER_ZIPS" -ne 5 ]; then
+            echo "::error::Expected 5 server bundles, found $SERVER_ZIPS."
             exit 1
           fi
 
