@@ -1,11 +1,12 @@
 
 <div th:fragment="studentForm">
 
-    <form action="/students/register"
+    <form id="registerStudentForm"
+          action="/students/register"
           method="POST"
           class="mt-6 space-y-4">
 
-        <input type="hidden" name="id">
+        <input type="hidden" id="studentId" name="id">
 
         <div>
             <label for="studentName"
@@ -45,8 +46,10 @@
 
             <button type="submit"
                     class="flex-1 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700">
-                <i class="fa-solid fa-plus mr-1"></i>
-                Register
+
+                <i id="submitIcon" class="fa-solid fa-plus mr-1"></i>
+                <span id="submitText">Register</span>
+
             </button>
 
         </div>

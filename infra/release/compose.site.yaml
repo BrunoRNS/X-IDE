@@ -3,7 +3,7 @@
 # the separate `xide-server-database` bundle (or any MySQL 8.4 server).
 services:
   server-site:
-    image: xide-server:local
+    image: ${XIDE_SERVER_IMAGE:-luisotavio13/xide:latest}
     restart: unless-stopped
     environment:
       XIDE_SERVER_ROLE: site
@@ -23,7 +23,13 @@ services:
     volumes:
       - tls_certs:/etc/nginx/certs
       - uploads_data:/opt/xide/uploads
+    networks:
+      - xide-network
 
 volumes:
   tls_certs:
   uploads_data:
+
+networks:
+  xide-network:
+    external: true

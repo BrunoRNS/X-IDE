@@ -16,9 +16,12 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in the root .env file}
       DB_USER: ${DB_USER:?Set DB_USER in the root .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
+    networks:
+      - xide-network
     depends_on:
       mysql:
         condition: service_healthy
+     
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
       # Plain HTTP ports used by the Class page to host folders for students.
@@ -49,6 +52,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s   
+    networks:
+      - xide-network
 
   ollama:
     image: ollama/ollama:latest
@@ -67,9 +72,15 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    networks:
+      - xide-network
 
 volumes:
   mysql_data:
   ollama_data:
   tls_certs:
   uploads_data:
+
+networks:
+  xide-network:
+    external: true

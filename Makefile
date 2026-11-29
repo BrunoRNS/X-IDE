@@ -102,7 +102,7 @@ endif
 .PHONY: test-client test-server test-common test-integration test-all
 .PHONY: run-server run-dev-server stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
-.PHONY: run-model
+.PHONY: run-model ensure-network
 .PHONY: format lint imports-check imports-apply line-endings-check line-endings-apply
 .PHONY: configure version version-check help exit quit
 
@@ -304,7 +304,7 @@ endif
 build-server-image: configure package-server
 	$(COMPOSE) build --no-cache full-server
 
-run-server: configure
+run-server: configure ensure-network
 
 ifeq ($(RUN_SERVER_BUILD),1)
 run-server: package-server
@@ -324,7 +324,7 @@ endif
 # static asset edits are picked up on browser refresh; restart is only needed
 # for Java source changes (rebuild with: make package-server && docker compose
 # --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build full-server).
-run-dev-server: configure package-server
+run-dev-server: configure package-server ensure-network
 	$(if $(TLS_HOST_AUTO),$(info TLS_HOST not set; auto-detected LAN IP: $(LAN_IP)),$(if $(TLS_HOST_VALUE),,$(info No LAN IP detected and no TLS_HOST set; the stack will fall back to localhost.)))
 	$(COMPOSE) build full-server
 	$(info Dev mode: server/src/main/resources is bind-mounted; edit templates/*.html or public/* and refresh the browser.)
@@ -382,6 +382,8 @@ else
 	$(MVNW) $(MVN_ARGS) -pl client -am package
 	java -jar $(CLIENT_JAR) --endpoint "$(URL)" "$(CLIENT_ROUTE)" --message "$(CLIENT_MESSAGE)"
 endif
+ensure-network:
+	docker network inspect xide-network >/dev/null 2>&1 || docker network create xide-network
 
 exit quit:
 	@echo bye

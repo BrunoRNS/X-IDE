@@ -1,0 +1,10 @@
+# Builder image that wraps a .cmd launcher into a standalone Windows .exe with NSIS.
+# makensis runs on Linux and emits a real Windows PE executable.
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nsis \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /out
+ENTRYPOINT ["makensis"]

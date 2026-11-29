@@ -1,0 +1,13 @@
+# Builder image that compiles shell launchers with shc into native Linux binaries.
+FROM alpine:3.20
+
+RUN apk add --no-cache build-base git automake autoconf
+RUN git clone --depth 1 https://github.com/neurobin/shc.git /src/shc \
+    && cd /src/shc \
+    && autoreconf -fi \
+    && ./configure \
+    && make \
+    && install -m 755 shc /usr/local/bin/shc
+
+WORKDIR /work
+ENTRYPOINT ["shc"]

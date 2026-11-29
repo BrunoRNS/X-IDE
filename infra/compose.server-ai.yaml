@@ -24,6 +24,12 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    networks:
+      - xide-network
 
 volumes:
   ollama_data:
+
+networks:
+  xide-network:
+    external: true

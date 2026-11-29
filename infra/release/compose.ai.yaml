@@ -1,7 +1,7 @@
 # Ollama API with the configured model pulled at startup.
 services:
   server-ai:
-    image: xide-server-ai:local
+    image: ${XIDE_AI_IMAGE:-ollama/ollama:latest}
     restart: unless-stopped
     environment:
       OLLAMA_MODEL: ${MODEL_NAME:-qwen2.5-coder:3b}
@@ -18,6 +18,12 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    networks:
+      - xide-network
 
 volumes:
   ollama_data:
+
+networks:
+  xide-network:
+    external: true

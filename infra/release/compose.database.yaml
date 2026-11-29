@@ -2,7 +2,7 @@
 # bundle can connect to it. Image archives for both platforms ship in the ZIP.
 services:
   mysql:
-    image: xide-database:local
+    image: ${XIDE_DB_IMAGE:-mysql:8.4}
     restart: unless-stopped
     command: ["--log-bin-trust-function-creators=1"]
     environment:
@@ -20,6 +20,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    networks:
+      - xide-network
 
 volumes:
   mysql_data:
+
+
+networks:
+  xide-network:
+    external: true
