@@ -157,7 +157,13 @@ Code style (LF line endings + Spring Java Format + JavaImportFormatter.java):
 
 Runtime:
   build-server-image                  Build the Docker image used by run-server.
-  run-server                          Start MySQL + Java server + Nginx.
+  run-server                          Normal run: starts MySQL + Java server +
+                                      Nginx with the resources baked into the
+                                      image. Rebuilds the image without cache
+                                      after package-server (RUN_SERVER_BUILD=0
+                                      skips the rebuild and uses a preloaded
+                                      image). Template/static edits need a
+                                      rebuild; use run-dev-server instead.
                                       Generates a persistent self-signed TLS
                                       certificate. TLS_HOST is auto-detected
                                       from the LAN IP when unset; keep
@@ -165,21 +171,39 @@ Runtime:
                                       on the LAN can connect. The server prints
                                       the student WSS URL and fingerprint.
                                       --user/--password: not yet implemented.
-                                      RUN_SERVER_BUILD=0 uses a preloaded image.
   stop-server | server-logs | stack-status
-  run-dev-server                      Like run-server, but bind-mounts
-                                      server/src/main/resources into the full-server
-                                      container with the Thymeleaf cache off:
-                                      edit templates/*.html or public/* and
-                                      just refresh the browser (no rebuild).
+  run-dev-server                      Dev run: same stack as run-server (same
+                                      MySQL/nginx/ports), but adds
+                                      infra/compose.dev.yaml, builds the image
+                                      with cache and bind-mounts
+                                      server/src/main/resources into the
+                                      full-server container with XIDE_DEV_RESOURCES
+                                      and the Thymeleaf cache off. It also sets
+                                      XIDE_SEED_DEMO_DATA=true. Edit
+                                      templates/*.html or public/* and just
+                                      refresh the browser (no rebuild). Java
+                                      changes still require package-server and
+                                      an image rebuild/restart.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.
-  run-client                          Open the client window to enter the server IP,
-                                      then send CLIENT_MESSAGE to CLIENT_ROUTE.
-                                      First WSS connection verifies a server fingerprint.
+  run-client                          Normal client: packages the client (tests
+                                      run) and opens the window to enter the
+                                      server IP, then sends CLIENT_MESSAGE to
+                                      CLIENT_ROUTE. The packaged JAR runs with
+                                      kiosk rules, so the single-monitor
+                                      requirement is enforced. First WSS
+                                      connection verifies a server fingerprint.
                                       XIDE_TLS_FINGERPRINT supports automation.
                                       --user/--password: not yet implemented.
+  run-dev-client                      Dev client: same window/route/message as
+                                      run-client, but packages with
+                                      -DskipTests and enables development mode
+                                      (CLIENT_DEV_MODE=true), relaxing kiosk
+                                      restrictions such as the single-monitor
+                                      requirement. Set CLIENT_DEV_MODE=false to
+                                      test kiosk behavior. Use run-client for
+                                      the normal classroom run.
   communication-test                  Verify ping/pong in both directions through
                                       the running stack (bash script).
   communication-test-windows          Same check via Windows PowerShell.
@@ -202,12 +226,14 @@ Project:
 Example local workflow:
   run-server                          # starts the stack
   communication-test                  # ping/pong both ways through the stack
-  run-client                          # opens the server connection window
+  run-client                          # normal client (kiosk rules)
   run-client CLIENT_ROUTE=/develop/ping
+  run-dev-client                      # client with kiosk restrictions relaxed
   stop-server
 
 Optional Maven options: MVN_ARGS='-DskipTests'
 Optional Compose options: COMPOSE_ARGS='--remove-orphans'
+Optional client dev mode: CLIENT_DEV_MODE=false (run-dev-client only)
 endef
 
 help:

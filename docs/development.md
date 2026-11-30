@@ -138,9 +138,10 @@ Useful commands (full list in [Command Reference](reference/commands.md) and [Ma
 |---|---|
 | `make format` | Rewriting Java sources and import order before committing |
 | `make lint` | Checking formatting/imports locally (same check as CI `validate`) |
-| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh |
+| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh. Same stack as `run-server`, with resources bind-mounted and Thymeleaf cache off |
 | `make package-server` | After Java changes, before rebuilding the server image |
-| `make run-client` | Smoke-testing a WebSocket route from the desktop client |
+| `make run-client` | Smoke-testing a WebSocket route with the normal (kiosk) client; enforces the single-monitor rule |
+| `make run-dev-client` | Same client check but skips tests and relaxes kiosk restrictions (multi-monitor workstation) |
 | `make communication-test` | Verifying ping/pong through the full stack |
 | `make test-integration` | Running the Docker-backed client integration test |
 

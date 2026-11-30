@@ -289,30 +289,58 @@ For automation, set `XIDE_TLS_FINGERPRINT` to the expected SHA-256 fingerprint.
 
 ## Deployment Modes
 
-### Development (`run-dev-server`)
+The `run-*` targets come in normal/dev pairs. Normal reproduces the classroom
+setup; dev trades kiosk/bake-in behavior for a faster edit loop.
+
+### Development server (`run-dev-server`)
 
 ```bash
 make run-dev-server
 ```
 
-- Bind-mounts `server/src/main/resources` into container
-- Thymeleaf cache disabled (`spring.thymeleaf.cache=false`)
-- Template and static asset changes visible on browser refresh
-- Java source changes require rebuild: `make package-server && docker compose ... build app`
-- Uses `infra/compose.dev.yaml` overlay
+- Same MySQL + Java server + Nginx stack and ports as `run-server`
+- Uses `infra/compose.yaml` plus the `infra/compose.dev.yaml` overlay
+- Bind-mounts `server/src/main/resources` into the container and sets
+  `XIDE_DEV_RESOURCES`, so templates/static assets are read from the working tree
+- Thymeleaf cache disabled for those files; changes visible on browser refresh
+- Also sets `XIDE_SEED_DEMO_DATA=true`
+- Builds the image with cache
+- Java source changes require a rebuild: `make package-server`, then rebuild the
+  `full-server` image and restart
 
-### Production (`run-server`)
+### Normal server (`run-server`)
 
 ```bash
 make run-server
 ```
 
-- No bind mounts
-- Uses built Docker image
+- Uses only `infra/compose.yaml`
+- Resources are baked into the image; template/static edits need a rebuild
+- Builds the image without cache (`RUN_SERVER_BUILD=0` skips the build)
 - Persistent TLS certificate in `tls_certs` volume
 - Database in `mysql_data` volume
 - Uploads in `uploads_data` volume
-- Uses `infra/compose.yaml`
+
+### Development client (`run-dev-client`)
+
+```bash
+make run-dev-client
+```
+
+- Packages the client with `-DskipTests`
+- Sets `-Dxide.dev.mode=true` (overridable with `CLIENT_DEV_MODE=false`)
+- Relaxes kiosk restrictions, including the single-monitor requirement
+
+### Normal client (`run-client`)
+
+```bash
+make run-client
+```
+
+- Packages the client with tests
+- Runs the packaged JAR without dev mode, so kiosk rules such as the
+  single-monitor requirement are enforced
+- Same connection window, route and message as `run-dev-client`
 
 ### Release Bundles (`package-server-bundles`)
 

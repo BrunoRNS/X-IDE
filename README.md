@@ -1,4 +1,4 @@
-<h1 align="center">X-IDE</h1>
+<h1 align="center" style="font-size:48px;">X-IDE</h1>
 
 <p align="center">
   <img src="server/src/main/resources/public/logo.png" alt="X-IDE Logo" width="160">
@@ -125,7 +125,10 @@ Run `make help` for the full command list with descriptions.
 ## Development Workflow
 
 ```bash
-# Hot-reload for templates/static assets
+# Normal stack: resources baked into the image (rebuild for any edit)
+make run-server
+
+# Dev stack: same services/ports, resources bind-mounted with hot reload
 make run-dev-server
 
 # Edit server/src/main/resources/templates/*.html or public/*
@@ -133,8 +136,16 @@ make run-dev-server
 
 # Rebuild Java changes
 make package-server
-docker compose --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build app
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build full-server
+
+# Client: normal (kiosk) vs. dev (kiosk restrictions relaxed, tests skipped)
+make run-client
+make run-dev-client
 ```
+
+`run-dev-server` and `run-dev-client` are the development counterparts of
+`run-server` and `run-client`; the former pair keeps the student/kiosk behavior,
+the latter pair speeds up the local edit loop.
 
 ## Security Model
 

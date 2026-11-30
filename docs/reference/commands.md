@@ -34,8 +34,8 @@ Complete reference for all Makefile commands.
 | Command | Description |
 |---------|-------------|
 | `make configure` | Creates `.env` from `.env.example` if `.env` does not exist; does not overwrite existing file |
-| `make run-server` | Configures environment, builds the `app` image without cache, starts Compose stack in foreground (Ctrl+C stops it). Web UI at `https://<server-ip>:8443/` |
-| `make run-dev-server` | Same stack, but bind-mounts `server/src/main/resources` with Thymeleaf cache disabled for hot reload |
+| `make run-server` | Normal run: configures environment, builds the `full-server` image without cache (resources baked in), starts Compose stack in foreground (Ctrl+C stops it). Template/static edits require a rebuild. Web UI at `https://<server-ip>:8443/` |
+| `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack plus `infra/compose.dev.yaml`; builds with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and Thymeleaf cache disabled for hot reload. Also sets `XIDE_SEED_DEMO_DATA=true`. Java changes still need a rebuild |
 | `make run-model` | Starts Ollama in CPU mode and downloads `qwen2.5-coder:3b` (about 2 GB on first run). API at `http://localhost:11434`. Integration with X-IDE is via WebSocket through Tyrus server. |
 | `make stop-server` | Stops and removes the Compose stack services |
 | `make server-logs` | Follows the Compose services' logs |
@@ -45,11 +45,26 @@ Complete reference for all Makefile commands.
 
 | Command | Description |
 |---------|-------------|
-| `make run-client` | Packages the client, opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. Runs in development mode (single-monitor requirement disabled) |
+| `make run-client` | Normal client: packages the client (tests run), opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. Runs in kiosk mode (single-monitor requirement enforced) |
+| `make run-dev-client` | Dev client: packages with `-DskipTests` and enables development mode (`-Dxide.dev.mode=$CLIENT_DEV_MODE`), relaxing kiosk restrictions such as the single-monitor requirement. Same window, route and message as `run-client` |
 | `make communication-test` | Packages the client and runs the communication test using the Bash script |
 | `make communication-test-windows` | Runs the same test using the PowerShell script |
 | `make remote-test URL=<address>` | Packages the client and sends a message to the specified WebSocket address. `URL` is required |
 | `make run-clients` | Not implemented yet; exits with an error |
+
+### Normal vs. dev commands
+
+`run-dev-server` and `run-dev-client` are development variants of `run-server` and
+`run-client`. They use the same ports, routes and credentials; only the build and
+reload behavior differs.
+
+| Normal | Dev counterpart | Difference |
+|---|---|---|
+| `make run-server` | `make run-dev-server` | Normal rebuilds the image without cache and bakes `server/src/main/resources` into it, so template/static edits need a rebuild. Dev builds with cache and bind-mounts that directory with `XIDE_DEV_RESOURCES` and the Thymeleaf cache disabled, so HTML/CSS edits appear on refresh (dev also sets `XIDE_SEED_DEMO_DATA=true`). Java edits still need `make package-server` and an image rebuild in both. |
+| `make run-client` | `make run-dev-client` | Normal packages with tests and runs the JAR in kiosk mode (single-monitor rule enforced). Dev packages with `-DskipTests` and sets `-Dxide.dev.mode=true` (`CLIENT_DEV_MODE`), relaxing kiosk restrictions. |
+
+Use the normal commands to reproduce the student/classroom behavior; use the dev
+commands while developing.
 
 ### Code Style Commands
 
@@ -89,6 +104,7 @@ Pass options on the same command line:
 make build-all MVN_ARGS='-DskipTests'
 make run-server COMPOSE_ARGS='--remove-orphans'
 make run-client CLIENT_ROUTE=/develop/ping CLIENT_MESSAGE=ping
+make run-dev-client CLIENT_DEV_MODE=false
 make remote-test URL=wss://host:8443/ws/socket
 make run-model MODEL_NAME=qwen2.5-coder:1.5b
 ```
@@ -102,7 +118,7 @@ make run-model MODEL_NAME=qwen2.5-coder:1.5b
 | `CLIENT_ENDPOINT` | WebSocket endpoint used by communication tests | `wss://localhost:8443/ws/socket` |
 | `CLIENT_ROUTE` | Route sent by the client | `/develop/ping` |
 | `CLIENT_MESSAGE` | Message sent by the client | `ping` |
-| `CLIENT_DEV_MODE` | Enables client development mode on `run-client`; disables the single-monitor requirement. Set to `false` to test the kiosk behavior | `true` |
+| `CLIENT_DEV_MODE` | Enables client development mode on `run-dev-client`; disables the single-monitor requirement. Set to `false` to test the kiosk behavior. `run-client` always runs in normal mode | `true` |
 | `MODEL_NAME` | Ollama model pulled by `run-model`; use `qwen2.5-coder:1.5b` for faster inference with less memory | `qwen2.5-coder:3b` |
 | `URL` | WebSocket destination for `remote-test` | required for this command |
 | `RUN_SERVER_BUILD` | Set to `0` to skip Docker image rebuild | `1` |

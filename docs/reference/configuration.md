@@ -94,7 +94,7 @@ These can be passed as `make` arguments:
 | `CLIENT_ENDPOINT` | WebSocket endpoint for tests | `wss://localhost:8443/ws/socket` |
 | `CLIENT_ROUTE` | Route for `run-client` | `/develop/ping` |
 | `CLIENT_MESSAGE` | Message for `run-client` | `ping` |
-| `CLIENT_DEV_MODE` | Disable single-monitor check | `true` |
+| `CLIENT_DEV_MODE` | Client dev mode for `make run-dev-client`; disables the single-monitor check | `true` |
 | `RUN_SERVER_BUILD` | Set to `0` to skip image rebuild | `1` |
 
 ### Using Override Variables

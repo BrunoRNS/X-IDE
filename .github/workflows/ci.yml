@@ -82,6 +82,9 @@ jobs:
     needs:
       - code-quality
       - unit-tests
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/package-server.yml
     with:
       version: 0.0.0-ci
