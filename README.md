@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>A classroom IDE platform with web UI, WebSocket API, and desktop client</strong>
+  <strong><em>A classroom IDE platform with web UI, WebSocket API, and desktop client</em></strong>
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ graph TB
 ```
 
 | Component | Technology | Port |
-|-----------|------------|------|
+| ----------- | ------------ | ------ |
 | Reverse Proxy | Nginx (TLS 1.3) | 8443 (published) |
 | Web Server | Javalin + Thymeleaf | 8081 (internal) |
 | WebSocket | Tyrus | 8082 (internal) |
@@ -85,7 +85,7 @@ graph TB
 
 ## Project Structure
 
-```
+```txt
 xide/
 ├── common/          # Shared protocol (SocketMessage, codec, router)
 ├── client/          # Swing desktop client (shaded JAR)
@@ -99,7 +99,7 @@ xide/
 ## Key Commands
 
 | Category | Commands |
-|----------|----------|
+| ---------- | ---------- |
 | **Build** | `build-all`, `package-server`, `package-client`, `package-server-bundles` |
 | **Test** | `test-all`, `test-common`, `test-client`, `test-server`, `test-integration` |
 | **Stack** | `run-server`, `run-dev-server`, `stop-server`, `server-logs`, `stack-status` |
@@ -114,7 +114,7 @@ Run `make help` for the full command list with descriptions.
 `make configure` creates `.env` from `.env.example`. Required variables:
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `DB_PASSWORD` | Application database password | **required** |
 | `DB_ROOT_PASSWORD` | MySQL root password | **required** |
 | `BIND_ADDRESS` | Interface for HTTPS port | `0.0.0.0` |
@@ -159,7 +159,7 @@ the latter pair speeds up the local edit loop.
 ## Documentation
 
 | Guide | Description |
-|-------|-------------|
+| ------- | ------------- |
 | [Getting Started](docs/getting-started/index.md) | Step-by-step setup |
 | [Architecture](docs/architecture/overview.md) | System design and data flow |
 | [Configuration](docs/reference/configuration.md) | All environment variables |
@@ -184,7 +184,7 @@ make package-server-bundles
 A tagged release publishes, for `vX.Y.Z`:
 
 | Asset | Contents |
-|-------|----------|
+| ------- | ---------- |
 | `xide-client-<platform>-vX.Y.Z.zip` | 8 native client executables (jpackage) |
 | `xide-client-all-vX.Y.Z.jar` | standalone fat client JAR |
 | `xide-server-full-vX.Y.Z.zip` | Java server + Ollama + MySQL |
@@ -197,6 +197,7 @@ and a README. No standalone server JAR is published — the server runs inside D
 on a standard Java 17 runtime (JRE + Nginx).
 
 GitHub Actions builds on every push:
+
 - **CI** — Lint, test and bundle checks on feature branches
 - **Develop CI** — Full matrix on `develop` branch
 - **CD** — Docker Hub publish + GitHub Release on tags
