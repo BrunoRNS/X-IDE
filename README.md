@@ -101,8 +101,8 @@ xide/
 | Category | Commands |
 | ---------- | ---------- |
 | **Build** | `build-all`, `package-server`, `package-client`, `package-server-bundles` |
-| **Test** | `test-all`, `test-common`, `test-client`, `test-server`, `test-integration` |
-| **Stack** | `run-server`, `run-dev-server`, `stop-server`, `server-logs`, `stack-status` |
+| **Test** | `test-all`, `test-common`, `test-client`, `test-server`, `test-submit`, `test-integration`, `submit-verify` |
+| **Stack** | `run-server`, `run-dev-server`, `run-submit`, `stop-server`, `server-logs`, `submit-logs`, `stack-status`, `submit-status` |
 | **Client** | `run-client`, `communication-test`, `remote-test URL=...` |
 | **AI** | `run-model` (Ollama, default `qwen2.5-coder:3b`) |
 | **Style** | `format` (rewrite), `lint` (validate), `imports-check` |
@@ -146,6 +146,26 @@ make run-dev-client
 `run-dev-server` and `run-dev-client` are the development counterparts of
 `run-server` and `run-client`; the former pair keeps the student/kiosk behavior,
 the latter pair speeds up the local edit loop.
+
+## Submit Worker
+
+Untrusted code runs in a separate `submit` container with no published ports. It connects
+outbound to `wss://full-server:8443/ws/submit`, pins the server certificate, and executes
+each request in `nsjail`. Start it after the main stack:
+
+```bash
+make run-submit      # build the worker image and start the submit service
+make submit-logs     # follow worker logs
+make submit-status   # show the container and run the toolchain check
+make test-submit     # run the worker unit tests
+make submit-verify   # run the end-to-end checks against the running stack
+```
+
+The worker accepts a single main-server IP, captured at startup in a variable; change
+`SUBMIT_SERVER_IP` and restart the worker JAR to use another address. An optional
+`SUBMIT_WORKER_TOKEN` adds a shared secret to the handshake. See
+[Configuration](docs/reference/configuration.md) and
+[WebSocket Protocol](docs/reference/websocket-protocol.md) for the request/response JSON.
 
 ## Security Model
 

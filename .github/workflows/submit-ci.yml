@@ -1,0 +1,56 @@
+name: Submit Pipeline
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: submit-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MAVEN_ARGS: "-s .mvn/ci-settings.xml"
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
+jobs:
+  submit:
+    name: Submit · format, tests and package
+    # The worker targets Linux containers and its tests exercise POSIX file
+    # permissions and process handling, so they run on the Linux runner only.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: maven
+
+      - name: Validate submit formatting
+        run: ./mvnw -B -ntp -pl submit -am validate
+
+      - name: Run submit tests
+        run: ./mvnw -B -ntp -pl submit -am test
+
+      - name: Package submit worker JAR
+        run: ./mvnw -B -ntp -pl submit -am -DskipTests package
+
+      - name: Verify worker artifacts
+        run: |
+          test -f submit/target/submit-all.jar
+          test -f submit/target/lib/simpleide-v1.1.0.jar

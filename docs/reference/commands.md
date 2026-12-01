@@ -15,6 +15,7 @@ Complete reference for all Makefile commands.
 | `make build-integration` | Compiles the client tests and dependencies without running them |
 | `make build-all` | Compiles all project modules |
 | `make package-server` | Packages the server JAR used by the Docker image |
+| `make package-submit` | Packages the submit worker JAR and the SIMPLE-IDE library |
 | `make package-all` | Runs the Maven `package` phase for all modules |
 | `make package-client` | Builds native client bundle for the host OS/arch using jpackage |
 | `make package-server-bundles` | Builds the four multi-arch Docker server release ZIPs |
@@ -26,6 +27,8 @@ Complete reference for all Makefile commands.
 | `make test-common` | Runs the tests for `common` module |
 | `make test-client` | Runs the tests for `client` and its dependencies |
 | `make test-server` | Runs the tests for `server` and its dependencies |
+| `make test-submit` | Runs the tests for the isolated submit worker |
+| `make submit-verify` | Runs the end-to-end `/test`, `/submit` and `/debug` checks against a running stack |
 | `make test-integration` | Runs socket integration tests; the socket service must be available |
 | `make test-all` | Runs the tests for all modules |
 
@@ -40,6 +43,9 @@ Complete reference for all Makefile commands.
 | `make stop-server` | Stops and removes the Compose stack services |
 | `make server-logs` | Follows the Compose services' logs |
 | `make stack-status` | Shows the status of the Compose services |
+| `make run-submit` | Packages and starts the outbound-only submit worker |
+| `make submit-logs` | Follows the submit worker logs |
+| `make submit-status` | Shows the submit container and runs its toolchain check |
 
 ### Client Commands
 

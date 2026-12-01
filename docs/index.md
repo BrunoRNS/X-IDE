@@ -11,6 +11,7 @@ Welcome to the X-IDE documentation. This project is a Java 17 Maven multi-module
 | [Configuration](reference/configuration.md) | Environment variables and settings |
 | [Commands](reference/commands.md) | All Makefile commands |
 | [WebSocket Protocol](reference/websocket-protocol.md) | SocketMessage format and routes |
+| [Submit Worker](submit/README.md) | Sandboxed execution, JSON examples and Python/Java clients |
 | [Development and Contributing](development.md) | Project patterns, local workflow, and pull requests |
 | [Testing](development/testing.md) | Testing strategies and patterns |
 | [Packaging](development/packaging.md) | Building release bundles |

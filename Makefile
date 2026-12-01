@@ -99,6 +99,7 @@ TLS_HOST_AUTO := 1
 endif
 
 .PHONY: all build-client build-server build-server-image build-common build-integration build-all package-all package-server package-client package-server-bundles jpackage
+.PHONY: build-submit package-submit test-submit submit-verify run-submit submit-logs submit-status
 .PHONY: test-client test-server test-common test-integration test-all
 .PHONY: run-server run-dev-server stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
@@ -141,11 +142,12 @@ X-IDE project commands
 
 Build scopes (see each module's src/main/java and src/test/java package-info.java):
   build-common | build-client | build-server | build-integration | build-all
+  build-submit | package-submit | test-submit
   package-server | package-all | package-client | package-server-bundles
   jpackage                              Build native client bundle for the host OS/arch (requires JDK 17+ with jpackage)
 
 JUnit scopes:
-  test-common | test-client | test-server | test-integration | test-all
+  test-common | test-client | test-server | test-submit | test-integration | test-all
 
 Code style (LF line endings + Spring Java Format + JavaImportFormatter.java):
   format                              Normalize every text file to LF, rewrite
@@ -172,6 +174,15 @@ Runtime:
                                       the student WSS URL and fingerprint.
                                       --user/--password: not yet implemented.
   stop-server | server-logs | stack-status
+  run-submit | submit-logs | submit-status
+                                      Start the isolated submit worker, follow its
+                                      logs, or show its container and toolchain
+                                      check. The worker connects outbound only and
+                                      accepts a single pinned main-server IP.
+  submit-verify                       Run the automated end-to-end checks against
+                                      a running stack: /test, /submit, /debug,
+                                      valid and invalid debug code. Configurable
+                                      with SUBMIT_CLIENT_URL/EMAIL/PASSWORD.
   run-dev-server                      Dev run: same stack as run-server (same
                                       MySQL/nginx/ports), but adds
                                       infra/compose.dev.yaml, builds the image
@@ -251,6 +262,9 @@ build-client:
 build-server:
 	$(MVNW) $(MVN_ARGS) -pl server -am compile
 
+build-submit:
+	$(MVNW) $(MVN_ARGS) -pl submit -am compile
+
 build-integration:
 	$(MVNW) $(MVN_ARGS) -pl client -am test-compile
 
@@ -262,6 +276,9 @@ package-all:
 
 package-server:
 	$(MVNW) $(MVN_ARGS) -B -ntp -pl server -am -DskipTests package
+
+package-submit:
+	$(MVNW) $(MVN_ARGS) -B -ntp -pl submit -am -DskipTests package
 
 # The Docker image copies server/target/server.jar, so package the server first.
 package-server-bundles: package-server
@@ -279,6 +296,14 @@ test-client:
 
 test-server:
 	$(MVNW) $(MVN_ARGS) -pl server -am test
+
+test-submit:
+	$(MVNW) $(MVN_ARGS) -pl submit -am test
+
+# Requires the full-server, mysql and submit services to be running. The name
+# does not start with "v" because those goals are reserved by `make version`.
+submit-verify:
+	python3 scripts/verify-submit.py
 
 test-common:
 	$(MVNW) $(MVN_ARGS) -pl common test
@@ -359,6 +384,16 @@ ifeq ($(POSIX_SHELL),1)
 else
 	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
 endif
+
+run-submit: configure package-submit
+	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit
+
+submit-logs:
+	$(COMPOSE) logs --follow $(COMPOSE_ARGS) submit
+
+submit-status:
+	$(COMPOSE) ps submit $(COMPOSE_ARGS)
+	$(COMPOSE) exec -T submit java -jar /opt/xide/submit-all.jar --check-toolchains
 
 run-model: configure
 	$(COMPOSE) up -d --wait $(COMPOSE_ARGS) ollama

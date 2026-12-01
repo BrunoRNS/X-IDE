@@ -87,6 +87,30 @@ export XIDE_TLS_FINGERPRINT="a1:b2:c3:d4:e5:f6:..."
 java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ```
 
+## Submit Worker Isolation
+
+Untrusted code never runs inside the main server container. The `submit` container:
+
+- connects outbound only and publishes no ports;
+- authenticates with a ping/pong and pins the worker source IP for the lifetime of the
+  server JVM, rejecting any other IP until the process restarts;
+- accepts an optional `SUBMIT_WORKER_TOKEN` in the handshake as a second factor;
+- pins the main server certificate by SHA-256 and disables redirects;
+- allows only `SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT` and Docker DNS through its firewall;
+- runs each program in `nsjail` as UID/GID 65534 with no external network, a read-only
+  host root, bounded CPU/memory/processes/file size, and capped output.
+
+The sandbox user is explicitly dropped before the server allow rule, so a debuggee that
+shares the container network namespace can reach only its loopback DAP port. In production
+keep `SUBMIT_REQUIRE_NSJAIL=true`; without nsjail the worker refuses to execute.
+
+Java debugging depends on a JDT language server available through the SIMPLE-IDE
+`LanguageServers` API. The image installs the server and its `java-debug` bundle at build
+time and runs them on JDK 21, which that bundle requires. Every debug start is bounded: if
+the adapter does not launch the program in time (for example because the code does not
+compile), the session ends with a clear terminal `error` event instead of blocking the
+worker's execution queue.
+
 ## Known Limitations
 
 ### Critical Limitations

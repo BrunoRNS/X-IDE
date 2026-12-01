@@ -324,6 +324,142 @@ wscat -c wss://localhost:8443/ws/socket --no-check
 > {"type":"REQUEST","route":"/develop/ping","messageId":"test-1","payload":{},"timestamp":1699999999999}
 ```
 
+## Isolated Submit Worker Routes
+
+The submit worker runs outside the main server, connects outbound to
+`wss://<host>:8443/ws/submit`, and never opens a listening port. It authenticates with a
+ping/pong: the first successful exchange pins its source IP for the lifetime of the server
+JVM, so no other IP is accepted until the process restarts. Submit and test requests are
+serialized; debug events are correlated by a `requestId` inside the payload. Every request
+carries its own `timeoutMs` and `memoryMb`, and every reply is JSON.
+
+The main server forwards the student-facing routes below to the worker over that link.
+
+### `/test`
+
+Request:
+
+```json
+{
+  "language": "python3",
+  "fileName": "main.py",
+  "code": "a, b = map(int, input().split())\nprint(a + b)\n",
+  "input": "1 2\n",
+  "timeoutMs": 2000,
+  "memoryMb": 128
+}
+```
+
+Response:
+
+```json
+{ "output": "3\n", "time": 0.042, "timeout": false }
+```
+
+`time` is the execution time in seconds and is `null` when compilation failed or the
+timeout killed the process. `compileError` appears only when compilation failed:
+
+```json
+{ "output": "main.cpp:3: error: ...", "time": null, "timeout": false, "compileError": true }
+```
+
+### `/submit`
+
+Request:
+
+```json
+{
+  "language": "cpp",
+  "fileName": "main.cpp",
+  "code": "...",
+  "timeoutMs": 2000,
+  "memoryMb": 256,
+  "subtasks": [
+    {
+      "timeoutMs": 1000,
+      "memoryMb": 256,
+      "cases": [
+        { "input": "1 2\n", "expectedOutput": "3\n" },
+        { "input": "10 20\n", "expectedOutput": "30\n" }
+      ]
+    }
+  ]
+}
+```
+
+Response:
+
+```json
+{ "subtasks": [true], "passed": true }
+```
+
+A subtask passes only when every case exits with code `0` before its timeout and the
+normalized output matches `expectedOutput`. The subtask limits override the request
+limits, which override the worker configuration. Empty subtask lists and subtasks without
+cases are rejected explicitly.
+
+### `/debug`, `/debug/control` and `/debug/event`
+
+Start request:
+
+```json
+{
+  "requestId": "uuid-do-servidor",
+  "language": "python3",
+  "fileName": "main.py",
+  "code": "print(input())\n",
+  "input": "oi\n",
+  "breakpoints": [2],
+  "timeoutMs": 120000
+}
+```
+
+Ack:
+
+```json
+{ "state": "started", "requestId": "uuid-do-servidor" }
+```
+
+Control payload (`resume`, `pause`, `stepOver`, `stepInto`, `stepOut`, `stop`,
+`breakpoints`):
+
+```json
+{ "requestId": "uuid-do-servidor", "action": "stepOver" }
+```
+
+Events are pushed on `/debug/event` only to the student session that started the request:
+
+```json
+{ "requestId": "uuid", "state": "stopped", "message": "thread 1: breakpoint", "terminal": false }
+{ "requestId": "uuid", "state": "output", "output": "oi", "terminal": false }
+{ "requestId": "uuid", "state": "terminated", "terminal": true }
+```
+
+The timeout counts only while the program is running; waiting at a breakpoint does not
+consume it. A session that never stops emits:
+
+```json
+{
+  "requestId": "uuid",
+  "state": "timeout",
+  "terminal": true,
+  "message": "Tempo limite de execução atingido sem ponto de parada"
+}
+```
+
+### `/sandbox/status`
+
+```json
+{ "connected": true, "waiting": 2, "running": 1, "capacity": 64, "debugEnabled": true }
+```
+
+The status request also enters the worker's single FIFO queue.
+
+### `/develop/ping`
+
+The worker sends `ping` after connecting. The main server answers `pong`, records the
+worker address, and only then forwards executions to it.
+
 ## Error Codes
 
 | Code | Description |

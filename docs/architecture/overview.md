@@ -81,6 +81,27 @@ Key controllers:
 - `ClassroomController` - Classroom folder management, port assignment
 - `UploadController` - File upload handling
 
+### Isolated Submit Worker
+
+The `submit` module is a separate container on `submit-network` that runs untrusted
+student code. It has no listening port: it connects outbound to the main server at
+`wss://full-server:8443/ws/submit`. The first exchange is a ping/pong; the main server
+pins the worker source IP for the lifetime of its JVM, so no other IP is accepted until
+the process restarts and the worker JAR restart is what can change the address it uses.
+
+Every execution is synchronous and goes through one bounded FIFO thread: `/test` compiles
+once and runs once, `/submit` compiles once and runs every case of every subtask, and
+`/debug` streams Debug Adapter Protocol events while reserving the queue. Standard input
+is delivered once followed by EOF, output is returned at the end for `/test` and
+`/submit`, and `/debug` streams state/output events until a single terminal event.
+
+`nsjail` gives each run user, mount, PID, IPC, UTS and network namespaces. The execute
+profile has an empty network namespace (loopback only) and a read-only host root; only the
+per-execution workspace, the compiler artifact directory and `/tmp` are writable. The
+debug profile keeps the container network for the loopback DAP port, and the container
+firewall blocks every non-loopback destination for the sandbox user. Resource limits bound
+CPU, memory, processes and file size, and the worker caps captured output.
+
 ### 3. Tyrus WebSocket Server (Port 8082)
 
 The Tyrus server runs on `127.0.0.1:8082` (internal only) and handles:

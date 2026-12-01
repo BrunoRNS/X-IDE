@@ -250,7 +250,7 @@ Sync a long-running branch with `git fetch origin && git rebase origin/develop` 
    - [ ] No secrets, generated files, or local configuration are committed
    ```
 
-4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. Both validate formatting, test all modules across three operating systems, and build the client and server bundles. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
+4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml` and `.github/workflows/submit-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. They validate formatting, test the modules, and build the client and server bundles; the submit pipeline also runs the isolated worker tests on Linux and packages its JAR. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
 5. **Review.** Keep the discussion in the PR, answer review comments with commits or clear replies, and re-run the checks after each update. Small follow-up commits are fine; maintainers may ask for a rebase or squash before merge.
 6. **After merge.** Delete the branch, watch the integration pipeline, and follow up if a release note or documentation fix is needed.
 

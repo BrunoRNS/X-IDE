@@ -40,7 +40,9 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make build-server` | Compiles `server` and its required modules. |
 | `make build-integration` | Compiles the client tests and dependencies without running them. |
 | `make build-all` | Compiles all project modules. |
+| `make build-submit` | Compiles the `submit` worker and its dependencies. |
 | `make package-server` | Packages the server and required modules into the JAR used by the Docker image. |
+| `make package-submit` | Packages `submit-all.jar` and `lib/simpleide-v1.1.0.jar` for the worker image. |
 | `make package-all` | Runs the Maven `package` phase for all modules. |
 
 ## Tests
@@ -50,6 +52,8 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make test-common` | Runs the tests for `common`. |
 | `make test-client` | Runs the tests for `client` and its dependencies. |
 | `make test-server` | Runs the tests for `server` and its dependencies. |
+| `make test-submit` | Runs the tests for the isolated `submit` worker. |
+| `make submit-verify` | Runs the automated `/test`, `/submit` and `/debug` checks against a running stack. |
 | `make test-integration` | Runs socket integration tests; the socket service must be available. |
 | `make test-all` | Runs the tests for all modules. |
 
@@ -96,6 +100,9 @@ Awaitility's version is managed in the root `pom.xml`; declare it with
 | `make stop-server` | Stops and removes the Compose stack services. |
 | `make server-logs` | Follows the Compose services' logs. |
 | `make stack-status` | Shows the status of the Compose services. |
+| `make run-submit` | Packages the worker, builds the `submit` image and starts it. It connects outbound only and is not published on any port. |
+| `make submit-logs` | Follows the `submit` container logs. |
+| `make submit-status` | Shows the `submit` container and runs `--check-toolchains` inside it. |
 | `make run-client` | Normal client: packages the client (tests run), opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. The packaged JAR runs with kiosk rules, so the single-monitor requirement is enforced. |
 | `make run-dev-client` | Dev client: same window/route/message as `run-client`, but packages with `-DskipTests` and enables development mode (`CLIENT_DEV_MODE=true`), relaxing kiosk restrictions such as the single-monitor requirement. Set `CLIENT_DEV_MODE=false` to test kiosk behavior. |
 | `make communication-test` | Packages the client and runs the communication test using the Bash script. |

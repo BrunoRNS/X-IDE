@@ -65,7 +65,7 @@ public final class WebSocketEndpoint {
 			response.ifPresent(result -> send(session, result));
 		}
 		catch (Exception e) {
-			send(session, SocketMessage.response("/error", SocketMessageCodec.toJsonNode(e.getMessage())));
+			send(session, SocketMessage.response("/error", SocketMessageCodec.toJsonNode(errorMessage(e))));
 		}
 	}
 
@@ -78,6 +78,15 @@ public final class WebSocketEndpoint {
 	@OnError
 	public void onError(Session session, Throwable error) {
 		LOGGER.log(Level.WARNING, "WebSocket connection error", error);
+	}
+
+	private static String errorMessage(Exception error) {
+		String message = error.getMessage();
+		Throwable cause = error.getCause();
+		if (cause != null && cause.getMessage() != null && !cause.getMessage().isBlank()) {
+			return message + ": " + cause.getMessage();
+		}
+		return message;
 	}
 
 	private static void send(Session session, SocketMessage message) {
