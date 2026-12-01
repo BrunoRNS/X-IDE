@@ -4,13 +4,17 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -131,25 +135,36 @@ public final class WorkerClient {
 	}
 
 	/**
-	 * Refuses to connect when the resolved main-server address is not the single address
-	 * captured at startup. Changing it requires restarting the worker JAR.
+	 * Refuses to connect when the main server does not resolve to the single address
+	 * captured at startup. Both the pin and the URL host may be names or literal IPs;
+	 * resolution failures are fatal instead of silently disabling the check.
 	 */
 	private void verifyPinnedServer(URI uri) throws IOException {
 		String pinned = config.serverIp();
-		if (pinned == null || pinned.isBlank() || uri.getHost() == null) {
+		String host = uri.getHost();
+		if (pinned == null || pinned.isBlank() || host == null) {
 			return;
 		}
-		if (!pinned.chars()
-			.allMatch(character -> Character.isDigit(character) || character == '.' || character == ':')) {
-			return;
+		Set<String> allowed = resolveAddresses(pinned);
+		Set<String> target = resolveAddresses(host);
+		if (allowed.stream().noneMatch(target::contains)) {
+			throw new IOException(
+					"The main server " + host + " resolves to " + target + " but this worker is pinned to " + pinned
+							+ " (" + allowed + "); restart the worker JAR to change it");
 		}
-		for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {
-			String resolved = address.getHostAddress();
-			if (!pinned.equals(resolved)) {
-				throw new IOException(
-						"The main server resolves to " + resolved + " but this worker is pinned to the single address "
-								+ pinned + "; restart the worker JAR to change it");
-			}
+	}
+
+	private static Set<String> resolveAddresses(String host) throws IOException {
+		if (host.matches("[0-9a-fA-F:.]+")) {
+			return Set.of(host);
+		}
+		try {
+			return Arrays.stream(InetAddress.getAllByName(host))
+				.map(InetAddress::getHostAddress)
+				.collect(Collectors.toSet());
+		}
+		catch (UnknownHostException error) {
+			throw new IOException("Unable to resolve pinned server address " + host, error);
 		}
 	}
 

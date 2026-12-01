@@ -69,17 +69,24 @@ This is designed for distributing course materials (HTML, PDF, assets) within a 
 ## Isolated Submit Worker
 
 The `submit` service runs untrusted code in `nsjail`. It only makes outbound WebSocket
-connections to the main server, is not published on any port, and joins the dedicated
-`submit-network` (`172.20.0.0/24`). The main server is fixed at `172.20.0.10`.
+connections to the main server and is never published on a host port. In the Compose stack
+it joins the dedicated `submit-network` (`172.20.0.0/24`); the separate downloadable bundle
+connects to any reachable server instead. The server is the only component that knows the
+student: it authenticates the session and forwards execution requests. The worker only
+knows the worker token and never receives credentials or student identity.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `SUBMIT_SERVER_URL` | Main server WebSocket endpoint | `wss://full-server:8443/ws/submit` |
-| `SUBMIT_SERVER_IP` | Single main-server address the worker may reach; restart the JAR to change | `172.20.0.10` |
+| `SUBMIT_SERVER_URL` | Main server WebSocket endpoint; this is the actual connection target | `wss://full-server:8443/ws/submit` |
+| `SUBMIT_SERVER_IP` | Single allowed server address/hostname (pin). Must resolve to the same host as `SUBMIT_SERVER_URL` | `172.20.0.10` |
 | `SUBMIT_SERVER_PORT` | Main server WSS port allowed by the firewall | `8443` |
-| `SUBMIT_WORKER_TOKEN` | Optional shared secret in the worker handshake | empty |
-| `SUBMIT_TLS_FINGERPRINT` | Pinned SHA-256 certificate fingerprint (otherwise read from the cert volume) | empty |
+| `SUBMIT_WORKER_TOKEN` | **Required** shared secret in the worker handshake | `change-this-worker-token` |
+| `SUBMIT_ALLOW_UNTOKENED_WORKER` | Local-dev escape hatch; never enables in production | `false` |
+| `SUBMIT_TLS_FINGERPRINT` | Pinned SHA-256 certificate fingerprint; required for a standalone worker | empty |
+| `SUBMIT_TLS_CERT` | Certificate used to derive the fingerprint when none is configured | `/etc/nginx/certs/server.crt` |
 | `SUBMIT_WORKSPACE` | Per-execution workspace root inside the container | `/var/lib/xide/submit` |
+| `SUBMIT_NSJAIL_PATH` | Path to the `nsjail` executable | `/usr/sbin/nsjail` |
+| `SUBMIT_SANDBOX_UID` / `SUBMIT_SANDBOX_GID` | UID/GID mapped to root inside the sandbox | `65534` |
 | `SUBMIT_QUEUE_CAPACITY` | Maximum queued executions | `64` |
 | `SUBMIT_MEMORY_MB` | Default memory limit | `256` |
 | `SUBMIT_DEFAULT_TIMEOUT_MS` | Default execution timeout | `5000` |
@@ -88,13 +95,19 @@ connections to the main server, is not published on any port, and joins the dedi
 | `SUBMIT_DEBUG_TIMEOUT_MS` | Maximum debug session running time | `120000` |
 | `SUBMIT_MAX_OUTPUT_BYTES` | Output cap per process | `1048576` |
 | `SUBMIT_REQUIRE_NSJAIL` | Fail when nsjail is missing (keep `true` in production) | `true` |
+| `SUBMIT_DEBUG_ENABLED` | Accept `/debug` sessions | `true` |
+| `SUBMIT_RECONNECT_DELAY_MS` | Delay before reconnecting after a disconnect | `5000` |
+| `SUBMIT_VALIDATE_TOOLCHAINS` | Verify toolchains at startup | `true` |
 | `SUBMIT_FIREWALL_ENABLED` | Apply the container egress firewall at startup | `true` |
-| `SUBMIT_DNS_IP` | Docker DNS address allowed through the firewall | `127.0.0.11` |
+| `SUBMIT_DNS_IP` / `SUBMIT_DNS_PORT` | Docker DNS endpoint allowed through the firewall | `127.0.0.11:53` |
 
-The firewall allows loopback, established connections, Docker DNS, and only
+The pin is checked on both sides: the server accepts only the first authenticated address
+for the lifetime of its JVM, and the worker refuses to connect unless its configured host
+resolves to the same address. A different address requires restarting the worker JAR and
+the server JVM. The firewall allows loopback, established connections, Docker DNS and only
 `SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT`. The sandbox user (UID/GID 65534) is dropped before
-that allow rule, so a debuggee that shares the container network namespace cannot reach
-the main server. IPv6 egress is dropped too.
+that allow rule, so a debuggee sharing the container network namespace cannot reach the
+main server. IPv6 egress is dropped too.
 
 ## Optional Features
 

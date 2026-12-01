@@ -17,8 +17,9 @@ Complete reference for all Makefile commands.
 | `make package-server` | Packages the server JAR used by the Docker image |
 | `make package-submit` | Packages the submit worker JAR and the SIMPLE-IDE library |
 | `make package-all` | Runs the Maven `package` phase for all modules |
-| `make package-client` | Builds native client bundle for the host OS/arch using jpackage |
-| `make package-server-bundles` | Builds the four multi-arch Docker server release ZIPs |
+| `make package-client` | Packages the fat client JAR and builds native bundles using jpackage |
+| `make jpackage` | Alias for the client bundle step (requires `package-client`) |
+| `make package-server-bundles` | Builds the six multi-arch Docker release ZIPs (full, site, server, ai, database and the standalone submit worker) |
 
 ### Test Commands
 
@@ -92,7 +93,7 @@ commands while developing.
 
 ### Versioning Commands
 
-The version lives in the root `VERSION` file. `make version` updates that file, all four `pom.xml` files, and the constant printed by `java -jar client/target/client-all.jar --version`. Javadoc `@since` tags are documentation history and are never changed. Jar filenames are version-independent (`client-all.jar` via the shade plugin's `outputFile`, and `server.jar` via `<finalName>`).
+The version lives in the root `VERSION` file. `make version` updates that file, all five `pom.xml` files, and the constant printed by `java -jar client/target/client-all.jar --version`. The SIMPLE-IDE dependency is a separate version property in the root POM and is not changed by `make version`. Javadoc `@since` tags are documentation history and are never changed. Jar filenames are version-independent (`client-all.jar` via the shade plugin's `outputFile`, and `server.jar` via `<finalName>`).
 
 | Command | Description |
 |---------|-------------|

@@ -92,7 +92,9 @@ public final class NSJailProfile implements AutoCloseable {
 				.replace("{{MEMORY_MB}}", Integer.toString(Math.max(16, memoryMb)))
 				.replace("{{UID}}", Integer.toString(config.sandboxUid()))
 				.replace("{{GID}}", Integer.toString(config.sandboxGid()))
-				.replace("{{PATH}}", escape(System.getenv().getOrDefault("PATH", "/usr/local/bin:/usr/bin:/bin")));
+				.replace("{{PATH}}", escape(System.getenv().getOrDefault("PATH", "/usr/local/bin:/usr/bin:/bin")))
+				.replace("{{JAVA_HOME}}",
+						escape(System.getenv().getOrDefault("JAVA_HOME", System.getProperty("java.home", ""))));
 			Path configFile = Files.createTempFile("xide-nsjail-", ".cfg");
 			Files.writeString(configFile, rendered, StandardCharsets.UTF_8);
 			return new NSJailProfile(config.nsjailPath(), configFile, true);
@@ -134,22 +136,6 @@ public final class NSJailProfile implements AutoCloseable {
 		wrapped.add("--");
 		wrapped.addAll(command);
 		return List.copyOf(wrapped);
-	}
-
-	/**
-	 * Reports whether nsjail is active for this profile.
-	 * @return {@code true} when commands are wrapped
-	 */
-	public boolean enabled() {
-		return enabled;
-	}
-
-	/**
-	 * Returns the generated profile path, or {@code null} when nsjail is disabled.
-	 * @return the profile path
-	 */
-	public Path configFile() {
-		return configFile;
 	}
 
 	/**

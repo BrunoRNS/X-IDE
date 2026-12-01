@@ -77,12 +77,10 @@ public final class SandboxController {
 	public Object debug(SocketMessage request, Session session) {
 		JsonNode payload = requirePayload(request, "/debug");
 		ObjectNode forward = payload.deepCopy();
-		JsonNode requestIdNode = forward.path("requestId");
-		String requestId = requestIdNode.asText("");
-		if (requestId.isBlank()) {
-			requestId = UUID.randomUUID().toString();
-			forward.put("requestId", requestId);
-		}
+		// The id is always generated here: accepting one from the student would let a
+		// session overwrite another student's debug-event subscription.
+		String requestId = UUID.randomUUID().toString();
+		forward.put("requestId", requestId);
 		SubmitWorkers.registerDebug(requestId, session);
 		try {
 			return SubmitWorkers.request("/debug", forward, 30_000).payload();
@@ -99,11 +97,14 @@ public final class SandboxController {
 	 * @return the worker result JSON
 	 */
 	@WebSocketRoute(value = "/debug/control", protectedRoute = true)
-	public Object control(SocketMessage request) {
+	public Object control(SocketMessage request, Session session) {
 		JsonNode payload = requirePayload(request, "/debug/control");
-		JsonNode requestIdNode = payload.path("requestId");
-		if (requestIdNode.asText("").isBlank()) {
+		String requestId = payload.path("requestId").asText("");
+		if (requestId.isBlank()) {
 			throw new IllegalArgumentException("/debug/control requires a requestId");
+		}
+		if (!SubmitWorkers.ownsDebug(requestId, session)) {
+			throw new IllegalArgumentException("/debug/control belongs to another student session");
 		}
 		return SubmitWorkers.request("/debug/control", payload, 30_000).payload();
 	}
@@ -113,7 +114,7 @@ public final class SandboxController {
 	 * @param request request frame
 	 * @return the status JSON
 	 */
-	@WebSocketRoute("/sandbox/status")
+	@WebSocketRoute(value = "/sandbox/status", protectedRoute = true)
 	public Object status(SocketMessage request) {
 		if (!SubmitWorkers.hasWorker()) {
 			return Map.of("connected", false, "waiting", 0, "running", 0, "capacity", 0, "debugEnabled", false);

@@ -44,11 +44,6 @@
             <version>3.27.3</version>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.awaitility</groupId>
-            <artifactId>awaitility</artifactId>
-            <scope>test</scope>
-        </dependency>
         <!--
         The SIMPLE-IDE `simpleide` artifact is a self-contained distribution JAR:
         every compile/runtime dependency (LSP4J, Jackson, the embedded bytecode
@@ -61,7 +56,7 @@
         <dependency>
             <groupId>com.github.BrunoRNS.SIMPLE-IDE</groupId>
             <artifactId>simpleide</artifactId>
-            <version>v1.1.0</version>
+            <version>${simpleide.version}</version>
             <exclusions>
                 <exclusion>
                     <groupId>*</groupId>
@@ -73,7 +68,6 @@
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
-        <simpleide.version>v1.1.0</simpleide.version>
     </properties>
 
     <build>

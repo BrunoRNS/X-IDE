@@ -92,16 +92,28 @@ public final class SubmitWorkerEndpoint {
 		SubmitWorkers.unregister(session);
 	}
 
+	/**
+	 * The shared secret is mandatory. A deployment may opt out only by explicitly setting
+	 * {@code SUBMIT_ALLOW_UNTOKENED_WORKER=true}, which is intended for local
+	 * development; otherwise an unconfigured token would silently reduce authentication
+	 * to IP pinning.
+	 */
 	private static boolean tokenMatches(Session session) {
-		String expected = System.getenv("SUBMIT_WORKER_TOKEN");
+		String expected = env("SUBMIT_WORKER_TOKEN");
 		if (expected == null || expected.isBlank()) {
-			expected = EnvRead.get("SUBMIT_WORKER_TOKEN");
-		}
-		if (expected == null || expected.isBlank()) {
-			return true;
+			boolean allowUntokened = Boolean.parseBoolean(env("SUBMIT_ALLOW_UNTOKENED_WORKER"));
+			if (!allowUntokened) {
+				LOGGER.warning("Rejecting submit worker: SUBMIT_WORKER_TOKEN is not configured");
+			}
+			return allowUntokened;
 		}
 		List<String> provided = session.getRequestParameterMap().get("token");
 		return provided != null && provided.stream().anyMatch(expected::equals);
+	}
+
+	private static String env(String name) {
+		String value = System.getenv(name);
+		return value == null || value.isBlank() ? EnvRead.get(name) : value;
 	}
 
 	private static void send(Session session, SocketMessage message) {

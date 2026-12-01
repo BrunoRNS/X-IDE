@@ -2,8 +2,8 @@ package org.xide.sockets;
 
 import java.lang.reflect.Method;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -15,6 +15,7 @@ import java.util.logging.Logger;
 
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.Session;
+import org.glassfish.tyrus.core.TyrusSession;
 import org.xide.protocol.SocketMessage;
 import org.xide.protocol.SocketMessageCodec;
 
@@ -22,16 +23,16 @@ import org.xide.protocol.SocketMessageCodec;
  * Registry of the isolated submit worker linked to the main server.
  *
  * <p>
- * Only one worker is accepted at a time, and its IP is pinned on the first successful
- * ping/pong. The pin is a plain JVM variable: while the Java process is running, no other
- * IP is accepted, even if the worker disconnects. Changing the accepted IP requires
- * restarting the process.
+ * Only one worker is accepted at a time, and its address is pinned on the first
+ * successful ping/pong. The pin is a plain JVM variable: while the Java process is
+ * running, no other address is accepted, even if the worker disconnects. Changing the
+ * accepted address requires restarting the process. A connection whose address cannot be
+ * resolved is rejected, so the pin can never accidentally become a random session id.
  *
  * <p>
- * The protocol frame has no request id, so submit/test responses are correlated by route.
- * Callers are serialized by
- * {@link org.xide.sockets.controllers.submission.SandboxController}, and every pending
- * future is failed if the worker disconnects.
+ * Requests are correlated by the optional {@code requestId} of the protocol frame; the
+ * per-route FIFO is kept only for older workers that do not echo it. Every pending future
+ * is failed if the worker disconnects.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -42,7 +43,9 @@ public final class SubmitWorkers {
 
 	private static final Map<Session, WorkerInfo> WORKERS = new ConcurrentHashMap<>();
 
-	private static final Map<String, ConcurrentLinkedQueue<CompletableFuture<SocketMessage>>> PENDING = new ConcurrentHashMap<>();
+	private static final Map<String, PendingRequest> PENDING = new ConcurrentHashMap<>();
+
+	private static final Map<String, ConcurrentLinkedQueue<String>> PENDING_BY_ROUTE = new ConcurrentHashMap<>();
 
 	private static final Map<String, Session> DEBUG_SESSIONS = new ConcurrentHashMap<>();
 
@@ -58,14 +61,20 @@ public final class SubmitWorkers {
 	/**
 	 * Registers a new connection without authenticating it yet.
 	 * @param session worker session
-	 * @return {@code false} when another IP is already pinned or another worker is active
+	 * @return {@code false} when another address is already pinned, another worker is
+	 * active or the address cannot be determined
 	 */
 	public static boolean register(Session session) {
 		if (session == null) {
 			return false;
 		}
-		String pinned = PINNED_ADDRESS.get();
 		String address = remoteAddress(session);
+		if (address == null) {
+			LOGGER.warning("Rejecting submit worker whose remote address cannot be determined");
+			close(session, "Submit worker remote address is unavailable");
+			return false;
+		}
+		String pinned = PINNED_ADDRESS.get();
 		if (pinned != null && !pinned.equals(address)) {
 			LOGGER.warning(() -> "Rejecting submit worker from " + address + "; this process only accepts " + pinned);
 			close(session, "Submit worker address is pinned to " + pinned);
@@ -93,6 +102,11 @@ public final class SubmitWorkers {
 			return false;
 		}
 		String address = remoteAddress(session);
+		if (address == null) {
+			close(session, "Submit worker remote address is unavailable");
+			unregister(session);
+			return false;
+		}
 		String pinned = PINNED_ADDRESS.updateAndGet(existing -> existing == null ? address : existing);
 		if (!pinned.equals(address)) {
 			LOGGER.warning(() -> "Rejecting submit worker from " + address + "; pinned address is " + pinned);
@@ -131,7 +145,7 @@ public final class SubmitWorkers {
 	}
 
 	/**
-	 * Sends a JSON request to the worker and waits for the response on the same route.
+	 * Sends a correlated JSON request to the worker and waits for the matching response.
 	 * @param route route of the request and of the response
 	 * @param payload request payload, serialized to JSON
 	 * @param timeoutMs maximum time to wait for the response
@@ -143,46 +157,88 @@ public final class SubmitWorkers {
 		if (session == null) {
 			throw new IllegalStateException("Nenhum worker de submissão conectado");
 		}
-		CompletableFuture<SocketMessage> future = new CompletableFuture<>();
-		pending(route).add(future);
+		String requestId = UUID.randomUUID().toString();
+		PendingRequest pending = new PendingRequest(route, new CompletableFuture<>());
+		PENDING.put(requestId, pending);
+		PENDING_BY_ROUTE.computeIfAbsent(route, key -> new ConcurrentLinkedQueue<>()).add(requestId);
 		try {
 			synchronized (session) {
-				session.getBasicRemote().sendText(SocketMessageCodec.encode(SocketMessage.text(route, payload)));
+				session.getBasicRemote()
+					.sendText(SocketMessageCodec.encode(SocketMessage.text(route, payload, requestId)));
 			}
-			return future.get(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
+			return pending.future().get(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
 		}
 		catch (TimeoutException error) {
-			pending(route).remove(future);
+			drop(requestId, pending);
 			throw new IllegalStateException("O worker de submissão não respondeu a " + route);
 		}
 		catch (InterruptedException error) {
-			pending(route).remove(future);
+			drop(requestId, pending);
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("Interrompido enquanto esperava a resposta do worker", error);
 		}
 		catch (ExecutionException error) {
-			pending(route).remove(future);
+			drop(requestId, pending);
 			throw new IllegalStateException(
 					error.getCause() == null ? error.getMessage() : error.getCause().getMessage(), error.getCause());
 		}
 		catch (Exception error) {
-			pending(route).remove(future);
+			drop(requestId, pending);
 			throw new IllegalStateException("Falha ao enviar a requisição ao worker: " + error.getMessage(), error);
 		}
 	}
 
 	/**
-	 * Completes the oldest pending future waiting on the response route.
+	 * Completes the pending future of a worker response, preferably by {@code requestId}
+	 * and, for older workers, by the per-route FIFO. Error payloads fail the future so
+	 * the student receives an {@code /error} frame instead of a fake success.
 	 * @param response response frame sent by the worker
 	 */
 	public static void complete(SocketMessage response) {
-		ConcurrentLinkedQueue<CompletableFuture<SocketMessage>> queue = PENDING.get(response.route());
-		CompletableFuture<SocketMessage> future = queue == null ? null : queue.poll();
-		if (future != null) {
-			future.complete(response);
+		if (response == null) {
+			return;
+		}
+		String requestId = response.requestId();
+		PendingRequest pending = requestId == null ? null : PENDING.remove(requestId);
+		if (pending != null) {
+			removeFromRouteQueue(pending.route(), requestId);
 		}
 		else {
+			ConcurrentLinkedQueue<String> ids = PENDING_BY_ROUTE.get(response.route());
+			String queued = ids == null ? null : ids.poll();
+			pending = queued == null ? null : PENDING.remove(queued);
+		}
+		if (pending == null) {
 			LOGGER.fine(() -> "Dropping an unmatched worker response for " + response.route());
+			return;
+		}
+		String error = errorMessage(response);
+		if (error != null) {
+			pending.future().completeExceptionally(new IllegalStateException(error));
+		}
+		else {
+			pending.future().complete(response);
+		}
+	}
+
+	private static String errorMessage(SocketMessage response) {
+		var payload = response.payload();
+		if (payload == null || !payload.isObject()) {
+			return null;
+		}
+		var error = payload.get("error");
+		return error == null || error.isNull() ? null : error.asText();
+	}
+
+	private static void drop(String requestId, PendingRequest pending) {
+		PENDING.remove(requestId);
+		removeFromRouteQueue(pending.route(), requestId);
+	}
+
+	private static void removeFromRouteQueue(String route, String requestId) {
+		ConcurrentLinkedQueue<String> ids = PENDING_BY_ROUTE.get(route);
+		if (ids != null) {
+			ids.remove(requestId);
 		}
 	}
 
@@ -206,15 +262,8 @@ public final class SubmitWorkers {
 	}
 
 	/**
-	 * Returns the last status reported by the worker.
-	 * @return the status payload, empty when the worker never reported one
-	 */
-	public static Map<String, Object> lastStatus() {
-		return lastStatus;
-	}
-
-	/**
-	 * Registers the student session that owns a debug request id.
+	 * Registers the student session that owns a debug request id. Ids are always
+	 * generated by the server, so a student cannot claim another student's session.
 	 * @param requestId debug correlation id
 	 * @param session student session
 	 */
@@ -232,6 +281,17 @@ public final class SubmitWorkers {
 		if (requestId != null) {
 			DEBUG_SESSIONS.remove(requestId);
 		}
+	}
+
+	/**
+	 * Checks that the student session owns the debug request before forwarding a control
+	 * command or subscribing to events.
+	 * @param requestId debug correlation id
+	 * @param session student session
+	 * @return {@code true} when this session started the session
+	 */
+	public static boolean ownsDebug(String requestId, Session session) {
+		return requestId != null && session != null && session.equals(DEBUG_SESSIONS.get(requestId));
 	}
 
 	/**
@@ -273,6 +333,7 @@ public final class SubmitWorkers {
 	static void reset() {
 		WORKERS.clear();
 		PENDING.clear();
+		PENDING_BY_ROUTE.clear();
 		DEBUG_SESSIONS.clear();
 		AUTHENTICATED.clear();
 		PINNED_ADDRESS.set(null);
@@ -292,32 +353,41 @@ public final class SubmitWorkers {
 		return oldest == null ? null : oldest.session();
 	}
 
-	private static ConcurrentLinkedQueue<CompletableFuture<SocketMessage>> pending(String route) {
-		return PENDING.computeIfAbsent(route, key -> new ConcurrentLinkedQueue<>());
-	}
-
 	private static void failPending(String message) {
-		PENDING.values().forEach(queue -> {
-			CompletableFuture<SocketMessage> future;
-			while ((future = queue.poll()) != null) {
-				future.completeExceptionally(new IllegalStateException(message));
-			}
-		});
+		for (PendingRequest pending : PENDING.values()) {
+			pending.future().completeExceptionally(new IllegalStateException(message));
+		}
+		PENDING.clear();
+		PENDING_BY_ROUTE.clear();
 	}
 
+	/**
+	 * Resolves the real peer address (Tyrus exposes it on the session implementation).
+	 * There is deliberately no session-id fallback: pinning a random id would make
+	 * reconnects impossible and silently disable the single-IP guarantee.
+	 */
 	private static String remoteAddress(Session session) {
+		Object configured = session.getUserProperties().get("remoteAddress");
+		if (configured != null && !configured.toString().isBlank()) {
+			return configured.toString().trim();
+		}
+		if (session instanceof TyrusSession tyrusSession) {
+			String address = tyrusSession.getRemoteAddr();
+			if (address != null && !address.isBlank()) {
+				return address.trim();
+			}
+		}
 		try {
 			Method method = session.getClass().getMethod("getRemoteAddr");
 			Object value = method.invoke(session);
-			if (value != null) {
-				return value.toString();
+			if (value != null && !value.toString().isBlank()) {
+				return value.toString().trim();
 			}
 		}
 		catch (ReflectiveOperationException | RuntimeException ignored) {
-			// The container may not expose the remote address.
+			// Another WebSocket container may not expose the remote address.
 		}
-		Object fallback = session.getUserProperties().get("remoteAddress");
-		return fallback == null ? session.getId() : fallback.toString();
+		return null;
 	}
 
 	private static void close(Session session, String reason) {
@@ -327,6 +397,10 @@ public final class SubmitWorkers {
 		catch (Exception ignored) {
 			// The session may already be closed.
 		}
+	}
+
+	/** One in-flight worker call. */
+	private record PendingRequest(String route, CompletableFuture<SocketMessage> future) {
 	}
 
 	/**

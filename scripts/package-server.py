@@ -3,13 +3,14 @@
 
 The launchers (``run.sh``/``run.cmd``) pull the required images from the
 registry and start the stack with Docker Compose, so no image archives are
-bundled. Four bundles are produced:
+bundled. Six bundles are produced:
 
-  xide-server-full-<version>.zip      server + Ollama + MySQL
+  xide-server-full-<version>.zip      server + Ollama + MySQL + submit worker
   xide-server-site-<version>.zip      HTTP site only (database is external)
   xide-server-server-<version>.zip    pure server (Java + Nginx, DB via .env)
   xide-server-ai-<version>.zip        Ollama service
   xide-server-database-<version>.zip  standalone MySQL 8.4
+  xide-server-submit-<version>.zip    standalone submit worker for a remote server
 
 Each ZIP contains ``compose.yaml``, the launchers, ``.env.example`` and a
 README. Images come from:
@@ -17,6 +18,7 @@ README. Images come from:
   server   ${XIDE_SERVER_IMAGE:-seuuser/xide:latest}   (Docker Hub)
   ai       ${XIDE_AI_IMAGE:-ollama/ollama:latest}      (public)
   database ${XIDE_DB_IMAGE:-mysql:8.4}                 (public)
+  submit   ${XIDE_SUBMIT_IMAGE:-<owner>/xide-submit:latest} (registry)
 
 Use ``--compile-launchers`` to compile ``run.sh``/``run.cmd`` into standalone
 ``xide-<variant>`` executables (Linux/macOS via ``shc``, Windows ``.exe`` via
@@ -36,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "infra" / "release"
 
-VARIANTS = ("full", "site", "server", "ai", "database")
+VARIANTS = ("full", "site", "server", "ai", "database", "submit")
 TARGET_OSES = ("linux", "macos", "windows")
 
 BUNDLE_COMPOSE = {
@@ -45,6 +47,7 @@ BUNDLE_COMPOSE = {
     "server": "compose.server.yaml",
     "ai": "compose.ai.yaml",
     "database": "compose.database.yaml",
+    "submit": "compose.submit.yaml",
 }
 
 BUNDLE_README = {
@@ -53,6 +56,7 @@ BUNDLE_README = {
     "server": "README.server.md",
     "ai": "README.ai.md",
     "database": "README.database.md",
+    "submit": "README.submit.md",
 }
 
 # Docker builder images used to cross-compile launchers when the host lacks the

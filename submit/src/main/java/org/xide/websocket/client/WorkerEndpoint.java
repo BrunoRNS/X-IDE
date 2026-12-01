@@ -58,22 +58,36 @@ public final class WorkerEndpoint {
 	public void onMessage(String json) {
 		SocketMessage message = null;
 		try {
-			message = SocketMessageCodec.decode(json);
-			if (message.response()) {
+			SocketMessage incoming = SocketMessageCodec.decode(json);
+			message = incoming;
+			if (incoming.response()) {
 				// A response to a worker-initiated request (for example the handshake
 				// ping). Dispatching it again would answer the answer forever.
 				return;
 			}
-			Optional<SocketMessage> response = router.dispatch(message);
-			response.ifPresent(client::send);
+			Optional<SocketMessage> response = router.dispatch(incoming);
+			response.map(reply -> withRequestId(reply, incoming.requestId())).ifPresent(client::send);
 		}
 		catch (Exception error) {
 			LOGGER.log(Level.WARNING, "Worker route failed", error);
 			if (message != null) {
-				client.send(SocketMessage.textResponse(message.route(), "Worker error: "
-						+ (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())));
+				client.send(SocketMessage.errorResponse(message.route(),
+						"Worker error: "
+								+ (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()),
+						message.requestId()));
 			}
 		}
+	}
+
+	/**
+	 * Echoes the caller's correlation id on the response. The router only knows the route
+	 * and payload, so this is done at the transport boundary for every controller.
+	 */
+	private static SocketMessage withRequestId(SocketMessage response, String requestId) {
+		if (requestId == null || requestId.equals(response.requestId())) {
+			return response;
+		}
+		return SocketMessage.response(response.route(), response.payload(), requestId);
 	}
 
 	@OnClose

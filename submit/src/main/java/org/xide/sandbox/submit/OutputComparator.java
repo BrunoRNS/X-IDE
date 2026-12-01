@@ -1,7 +1,5 @@
 package org.xide.sandbox.submit;
 
-import java.util.Locale;
-
 /**
  * Normalizes program output before comparing it with the expected output of a subtask.
  *
@@ -58,21 +56,6 @@ public final class OutputComparator {
 			end--;
 		}
 		return line.substring(0, end);
-	}
-
-	/**
-	 * Formats a short diagnostic for logs without leaking the full program output.
-	 * @param expected expected output
-	 * @param actual actual output
-	 * @return a one-line diagnostic
-	 */
-	public static String describeMismatch(String expected, String actual) {
-		return String.format(Locale.ROOT, "expected=%s actual=%s", preview(expected), preview(actual));
-	}
-
-	private static String preview(String value) {
-		String normalized = normalize(value);
-		return normalized.length() <= 120 ? normalized : normalized.substring(0, 117) + "...";
 	}
 
 }

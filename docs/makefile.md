@@ -42,7 +42,7 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make build-all` | Compiles all project modules. |
 | `make build-submit` | Compiles the `submit` worker and its dependencies. |
 | `make package-server` | Packages the server and required modules into the JAR used by the Docker image. |
-| `make package-submit` | Packages `submit-all.jar` and `lib/simpleide-v1.1.0.jar` for the worker image. |
+| `make package-submit` | Packages `submit-all.jar` and the `lib/simpleide-*.jar` dependency for the worker image. |
 | `make package-all` | Runs the Maven `package` phase for all modules. |
 
 ## Tests

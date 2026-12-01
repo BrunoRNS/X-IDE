@@ -15,8 +15,6 @@ import org.xide.sandbox.debug.DebugSandbox;
  */
 public final class DebugRunner {
 
-	private final SubmitConfig config;
-
 	private final DebugSandbox sandbox;
 
 	/**
@@ -24,7 +22,6 @@ public final class DebugRunner {
 	 * @param config worker configuration
 	 */
 	public DebugRunner(SubmitConfig config) {
-		this.config = config;
 		this.sandbox = new DebugSandbox(config);
 	}
 
@@ -36,10 +33,6 @@ public final class DebugRunner {
 	 */
 	public void run(DebugRequest request, Consumer<DebugEvent> sink) throws InterruptedException {
 		sandbox.run(request, sink);
-	}
-
-	public SubmitConfig getConfig() {
-		return this.config;
 	}
 
 }

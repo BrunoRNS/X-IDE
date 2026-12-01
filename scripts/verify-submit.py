@@ -128,6 +128,23 @@ async def debug_session(ws, payload: dict, timeout: float = DEBUG_TIMEOUT_S) -> 
             continue
         events.append(event)
         if event.get("terminal"):
+            # Drain for a short grace period to make sure no duplicate terminal
+            # event is emitted (regression check for a failed launch).
+            terminal_deadline = min(deadline, time.monotonic() + 2.0)
+            try:
+                while True:
+                    extra = await receive(ws, terminal_deadline)
+                    extra_route = extra.get("route")
+                    if extra_route == "/debug/event":
+                        extra_event = extra.get("payload") or {}
+                        if extra_event.get("requestId") == request_id:
+                            raise Failure(
+                                "expected exactly one terminal event, got another: " + extra_event
+                            )
+            except Failure:
+                raise
+            except Exception:
+                pass
             return events
         if event.get("state") == "stopped":
             await ws.send(
@@ -148,11 +165,20 @@ def check(condition: bool, message: str) -> None:
 async def verify() -> None:
     async with websockets.connect(URL, ssl=tls_context(), max_size=4 * 1024 * 1024) as ws:
         login = await request(ws, "/auth/login", {"email": EMAIL, "password": PASSWORD})
-        check(login.get("status") == "sucess", f"login failed: {login}")
+        check(
+            login.get("status") == "sucess",
+            f"login failed: {login}. Create the student user first or set "
+            "SUBMIT_CLIENT_EMAIL/SUBMIT_CLIENT_PASSWORD (a demo user is seeded when "
+            "XIDE_SEED_DEMO_DATA=true in dev mode).",
+        )
         print("ok   login")
 
         status = await request(ws, "/sandbox/status", {})
         check(status.get("connected") is True, f"worker not connected: {status}")
+        check(isinstance(status.get("waiting"), int), f"bad waiting: {status}")
+        check(isinstance(status.get("running"), int), f"bad running: {status}")
+        check(isinstance(status.get("capacity"), int), f"bad capacity: {status}")
+        check(isinstance(status.get("debugEnabled"), bool), f"bad debugEnabled: {status}")
         print(f"ok   status {status}")
 
         result = await request(

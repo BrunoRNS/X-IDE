@@ -39,13 +39,15 @@ RUN git clone --depth 1 --branch "${NSJAIL_VERSION}" https://github.com/google/n
 WORKDIR /opt/xide
 
 COPY submit/target/submit-all.jar /opt/xide/submit-all.jar
-COPY submit/target/lib/simpleide-v1.1.0.jar /opt/xide/lib/simpleide-v1.1.0.jar
+# The jar name follows the version property in the root pom; the wildcard keeps
+# the image build in sync when that version changes.
+COPY submit/target/lib/simpleide-*.jar /opt/xide/lib/
 COPY infra/InstallDebugTools.java /opt/xide/InstallDebugTools.java
 
 # The runtime firewall blocks the adapter and language-server download sites, so
 # install every SIMPLE-IDE debug adapter and the JDT language server (used by Java
 # debugging) into the image at build time.
-RUN java -cp /opt/xide/lib/simpleide-v1.1.0.jar /opt/xide/InstallDebugTools.java \
+RUN java -cp '/opt/xide/lib/*' /opt/xide/InstallDebugTools.java \
     && test -d /root/.simpleide/dap \
     && test -d /root/.simpleide/lsp
 

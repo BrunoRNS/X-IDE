@@ -52,6 +52,9 @@ public final class ProcessRunner {
 		ProcessBuilder builder = new ProcessBuilder(command);
 		builder.directory(workingDirectory.toFile());
 		builder.redirectErrorStream(true);
+		// Never inherit the worker environment: it contains the worker token and TLS
+		// material. Callers pass an explicit minimal environment instead.
+		builder.environment().clear();
 		builder.environment().putAll(environment);
 		Process process;
 		try {

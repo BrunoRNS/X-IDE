@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - develop
+      - main
+    tags:
+      - 'v*'
   pull_request:
     branches:
       - develop
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -22,7 +26,7 @@ env:
 
 jobs:
   submit:
-    name: Submit · format, tests and package
+    name: Submit · format, tests, package and image
     # The worker targets Linux containers and its tests exercise POSIX file
     # permissions and process handling, so they run on the Linux runner only.
     runs-on: ubuntu-latest
@@ -42,15 +46,18 @@ jobs:
           cache: maven
 
       - name: Validate submit formatting
-        run: ./mvnw -B -ntp -pl submit -am validate
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am validate
 
       - name: Run submit tests
-        run: ./mvnw -B -ntp -pl submit -am test
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am test
 
       - name: Package submit worker JAR
-        run: ./mvnw -B -ntp -pl submit -am -DskipTests package
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am -DskipTests package
 
       - name: Verify worker artifacts
         run: |
           test -f submit/target/submit-all.jar
-          test -f submit/target/lib/simpleide-v1.1.0.jar
+          test -n "$(ls submit/target/lib/simpleide-*.jar 2>/dev/null)"
+
+      - name: Build submit container image
+        run: docker build -f infra/Dockerfile.submit -t xide-submit:ci .

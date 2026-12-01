@@ -161,11 +161,14 @@ make test-submit     # run the worker unit tests
 make submit-verify   # run the end-to-end checks against the running stack
 ```
 
-The worker accepts a single main-server IP, captured at startup in a variable; change
-`SUBMIT_SERVER_IP` and restart the worker JAR to use another address. An optional
-`SUBMIT_WORKER_TOKEN` adds a shared secret to the handshake. See
-[Configuration](docs/reference/configuration.md) and
-[WebSocket Protocol](docs/reference/websocket-protocol.md) for the request/response JSON.
+Only the server authenticates students; it forwards execution payloads to the worker, which
+never receives credentials. The worker accepts a single main-server address and requires
+`SUBMIT_WORKER_TOKEN`. To move it, change **both** `SUBMIT_SERVER_URL` and
+`SUBMIT_SERVER_IP`, then restart the worker JAR and the server JVM. The full release bundle
+includes the worker; `xide-server-submit-vX.Y.Z.zip` deploys it standalone against a remote
+server. See [Configuration](docs/reference/configuration.md),
+[Submit Worker](docs/submit/README.md) and
+[WebSocket Protocol](docs/reference/websocket-protocol.md) for details.
 
 ## Security Model
 
@@ -207,10 +210,11 @@ A tagged release publishes, for `vX.Y.Z`:
 | ------- | ---------- |
 | `xide-client-<platform>-vX.Y.Z.zip` | 8 native client executables (jpackage) |
 | `xide-client-all-vX.Y.Z.jar` | standalone fat client JAR |
-| `xide-server-full-vX.Y.Z.zip` | Java server + Ollama + MySQL |
+| `xide-server-full-vX.Y.Z.zip` | Java server + Ollama + MySQL + submit worker |
 | `xide-server-site-vX.Y.Z.zip` | Java HTTP site (database external) |
 | `xide-server-ai-vX.Y.Z.zip` | Ollama API |
 | `xide-server-database-vX.Y.Z.zip` | standalone MySQL 8.4 |
+| `xide-server-submit-vX.Y.Z.zip` | standalone submit worker (connects to a remote server) |
 
 Every server ZIP includes `run.sh`, `run.cmd`, `run.ps1`, `compose.yaml`, `.env.example`
 and a README. No standalone server JAR is published — the server runs inside Docker

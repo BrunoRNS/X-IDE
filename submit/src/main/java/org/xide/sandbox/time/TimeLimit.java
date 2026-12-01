@@ -29,12 +29,4 @@ public record TimeLimit(long millis) {
 		return new TimeLimit(Math.min(value, maximum));
 	}
 
-	/**
-	 * Returns the timeout in seconds, rounded up, for nsjail.
-	 * @return the timeout in seconds
-	 */
-	public long seconds() {
-		return Math.max(1, (millis + 999) / 1_000);
-	}
-
 }

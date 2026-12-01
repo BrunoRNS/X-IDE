@@ -287,25 +287,6 @@ public final class SandboxedProgram implements AutoCloseable {
 	}
 
 	/**
-	 * Returns the source file written into the workspace.
-	 * @return the source path
-	 */
-	public Path sourceFile() {
-		Path source = null;
-		try (var files = Files.list(workspace)) {
-			source = files
-				.filter(path -> path.getFileName().toString().startsWith("main.")
-						|| path.getFileName().toString().equals(language.defaultFileName()))
-				.findFirst()
-				.orElse(null);
-		}
-		catch (IOException ignored) {
-			// The caller only uses this for diagnostics.
-		}
-		return source;
-	}
-
-	/**
 	 * Cleans compiler artifacts and removes the workspace.
 	 */
 	@Override

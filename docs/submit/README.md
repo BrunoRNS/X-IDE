@@ -8,20 +8,25 @@ over that link and relays the JSON replies.
 Key rules:
 
 - every request carries its own `timeoutMs` and `memoryMb`;
-- every message on the wire is JSON (`SocketMessage` with `route` and `payload`);
+- every message on the wire is JSON (`SocketMessage` with `route`, `payload` and an optional
+  `requestId`); the server generates the id and the worker echoes it, so concurrent calls
+  on the same route cannot be confused;
 - `/test` and `/submit` run synchronously on one FIFO queue and answer once;
 - `/debug` acknowledges immediately and streams `/debug/event` frames;
 - standard input is delivered once and closed (EOF);
-- submit/test responses are correlated by route, so the server serializes them;
-- debug events carry a `requestId` and are delivered only to the student that started it;
-- the worker accepts a single main-server IP, captured at startup. Change
-  `SUBMIT_SERVER_IP` and restart the submit JAR to use another address.
-- while the server JVM is running, it accepts a worker only from the first IP that
-  completed the ping/pong handshake. Restarting the server JVM is required to change it.
+- debug events carry a server-generated `requestId` and are delivered only to the student
+  that started the session; `/debug/control` checks the same ownership;
+- the worker accepts a single main-server address, captured at startup. To change it, update
+  **both** `SUBMIT_SERVER_URL` (the real target) and `SUBMIT_SERVER_IP` (the pin and the
+  firewall destination), then restart the submit JAR;
+- while the server JVM is running, it accepts a worker only from the first address that
+  completed the ping/pong handshake. Restarting the server JVM is required to change it;
+- the worker handshake requires `SUBMIT_WORKER_TOKEN`. Student credentials never reach the
+  worker: the server authenticates the student and forwards only execution payloads.
 
-The student-facing routes below are protected: connect to `/ws/socket`, send
-`/auth/login`, then send the execution request on the same session. The worker's own
-handshake is internal and does not involve the student.
+All student-facing routes below are protected: connect to `/ws/socket`, send `/auth/login`,
+then send the execution request on the same session. The worker's own handshake is internal
+and does not involve the student.
 
 ## `/test`
 

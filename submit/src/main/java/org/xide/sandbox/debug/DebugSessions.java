@@ -91,14 +91,6 @@ public final class DebugSessions {
 	}
 
 	/**
-	 * Number of active sessions.
-	 * @return the active session count
-	 */
-	public int active() {
-		return sessions.size();
-	}
-
-	/**
 	 * Closes every running session; used when the worker shuts down.
 	 */
 	public void closeAll() {

@@ -385,7 +385,7 @@ else
 	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
 endif
 
-run-submit: configure package-submit
+run-submit: configure package-submit ensure-network
 	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit
 
 submit-logs:

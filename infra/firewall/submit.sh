@@ -18,17 +18,26 @@ if ! command -v iptables >/dev/null 2>&1; then
     exit 1
 fi
 
-SERVER_IP="${SUBMIT_SERVER_IP:-172.20.0.10}"
+SERVER_HOST="${SUBMIT_SERVER_IP:-172.20.0.10}"
 SERVER_PORT="${SUBMIT_SERVER_PORT:-8443}"
+# A standalone worker may be configured with a public hostname instead of a
+# Compose IP. iptables needs a literal address, so resolve it once at startup.
+if printf '%s' "$SERVER_HOST" | grep -Eq '^[0-9.]+$'; then
+    SERVER_IP="$SERVER_HOST"
+else
+    SERVER_IP="$(getent ahostsv4 "$SERVER_HOST" | awk 'NR == 1 { print $1 }')"
+fi
+if [ -z "$SERVER_IP" ]; then
+    echo "submit firewall: cannot resolve SUBMIT_SERVER_IP=$SERVER_HOST" >&2
+    exit 1
+fi
 SANDBOX_UID="${SUBMIT_SANDBOX_UID:-65534}"
 SANDBOX_GID="${SUBMIT_SANDBOX_GID:-65534}"
 DNS_IP="${SUBMIT_DNS_IP:-127.0.0.11}"
 DNS_PORT="${SUBMIT_DNS_PORT:-53}"
 
 apply() {
-    # idempotent: start from empty chains owned by this script
-    iptables -N XIDE_SUBMIT 2>/dev/null || true
-    iptables -F XIDE_SUBMIT
+    # idempotent: start from an empty OUTPUT chain inside this container
     iptables -F OUTPUT
     iptables -P INPUT DROP
     iptables -P FORWARD DROP

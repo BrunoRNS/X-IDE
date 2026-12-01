@@ -23,10 +23,10 @@ import org.xide.sandbox.time.ExecutionQueue;
  * execution modes.
  *
  * <p>
- * Every request, including the status query, is placed on the same FIFO queue, so
- * submissions, tests and debug sessions never overlap. Submit and test calls block until
- * their turn finishes; a debug start is enqueued and returns immediately, then streams
- * events through the sink until the program terminates.
+ * Every execution is placed on the same FIFO queue, so submissions, tests and debug
+ * sessions never overlap. Submit and test calls block until their turn finishes; a debug
+ * start is enqueued and returns immediately, then streams events through the sink until
+ * the program terminates. Status reads atomic counters and never enters the queue.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -138,41 +138,17 @@ public final class SubmitService implements AutoCloseable {
 	}
 
 	/**
-	 * Returns the worker status, placed on the same queue as every execution.
+	 * Returns a snapshot of the worker status. Counters are atomic, so the query never
+	 * waits behind a long-running debug session or submission.
 	 * @return the JSON-ready status payload
-	 * @throws InterruptedException when the worker is interrupted while waiting
 	 */
-	public Map<String, Object> status() throws InterruptedException {
-		return queue.submit(this::snapshot);
+	public Map<String, Object> status() {
+		return snapshot();
 	}
 
 	private Map<String, Object> snapshot() {
 		return Map.of("connected", connectionProbe.getAsBoolean(), "waiting", queue.waiting(), "running",
 				queue.running(), "capacity", config.queueCapacity(), "debugEnabled", config.debugEnabled());
-	}
-
-	/**
-	 * Returns the worker configuration.
-	 * @return the configuration
-	 */
-	public SubmitConfig config() {
-		return config;
-	}
-
-	/**
-	 * Number of requests waiting for the execution slot.
-	 * @return the waiting count
-	 */
-	public int waiting() {
-		return queue.waiting();
-	}
-
-	/**
-	 * Number of requests currently executing.
-	 * @return the running count
-	 */
-	public int running() {
-		return queue.running();
 	}
 
 	/**
