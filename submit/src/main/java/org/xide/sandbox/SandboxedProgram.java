@@ -193,9 +193,10 @@ public final class SandboxedProgram implements AutoCloseable {
 	 */
 	private static int effectiveMemoryMb(Language language, int requested) {
 		int floor = switch (language) {
-			case JAVA, KOTLIN, GROOVY, GO -> 1_024;
+			case KOTLIN -> 2_560;
+			case JAVA, GROOVY, GO, JAVASCRIPT -> 1_024;
 			case CSHARP, CPP, C, RUST -> 512;
-			case JAVASCRIPT, PYTHON -> 128;
+			case PYTHON -> 128;
 		};
 		return Math.max(Math.max(16, requested), floor);
 	}
@@ -218,7 +219,7 @@ public final class SandboxedProgram implements AutoCloseable {
 		environment.put("GOPATH", workspace.resolve("go").toString());
 		environment.put("GOMODCACHE", workspace.resolve("go").resolve("pkg").resolve("mod").toString());
 		environment.put("JAVA_TOOL_OPTIONS",
-				"-Xmx" + Math.max(128, memoryMb / 2 - 256)
+				"-Xmx" + Math.min(512, Math.max(128, memoryMb / 2 - 256))
 						+ "m -XX:CompressedClassSpaceSize=64m -XX:MaxMetaspaceSize=128m"
 						+ " -XX:ReservedCodeCacheSize=32m -Xss256k -XX:ActiveProcessorCount=1"
 						+ " -XX:+UseSerialGC -XX:TieredStopAtLevel=1");

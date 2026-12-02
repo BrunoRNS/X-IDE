@@ -129,7 +129,7 @@ public final class NSJailProfile implements AutoCloseable {
 		values.put("{{PATH}}", path);
 		values.put("{{JAVA_HOME}}", javaHome);
 		values.put("{{JAVA_TOOL_OPTIONS}}",
-				"-Xmx" + Math.max(128, memoryMb / 2 - 256)
+				"-Xmx" + Math.min(512, Math.max(128, memoryMb / 2 - 256))
 						+ "m -XX:CompressedClassSpaceSize=64m -XX:MaxMetaspaceSize=128m"
 						+ " -XX:ReservedCodeCacheSize=32m -Xss256k -XX:ActiveProcessorCount=1"
 						+ " -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
