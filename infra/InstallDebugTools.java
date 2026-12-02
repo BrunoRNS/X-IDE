@@ -40,6 +40,12 @@ public final class InstallDebugTools {
 	private InstallDebugTools() {
 	}
 
+	/**
+	 * Installs every debug adapter and registers the java-debug bundle with the JDT
+	 * language server.
+	 * @param args unused
+	 * @throws Exception when an adapter or language server cannot be installed
+	 */
 	public static void main(String[] args) throws Exception {
 		LangPlatform platform = LangPlatform.getCurrentPlatform();
 		DapRegistry registry = DapRegistry.loadDefault();
@@ -59,8 +65,6 @@ public final class InstallDebugTools {
 			System.out.println(language + ": " + adapter.getId() + " at " + installDirectory);
 		}
 
-		// Java debugging requires the JDT language server, which SIMPLE-IDE would
-		// otherwise download on the first session. Resolving the command installs it.
 		Path workspace = Path.of("/opt/xide").toAbsolutePath();
 		List<String> command = LspManager.getComandRun("java", workspace);
 		System.out.println("java: " + command);
@@ -108,16 +112,31 @@ public final class InstallDebugTools {
 		System.out.println("java-debug: " + bundle + " registered in " + config);
 	}
 
+	/**
+	 * Finds the java-debug OSGi bundle in an installed adapter.
+	 * @param javaDebugDirectory installed adapter directory
+	 * @return the plugin JAR
+	 * @throws IOException when the plugin is missing
+	 */
 	private static Path findPlugin(Path javaDebugDirectory) throws IOException {
 		Path server = javaDebugDirectory.resolve("extension").resolve("server");
 		if (!Files.isDirectory(server)) {
 			throw new IOException("The java-debug adapter has no extension/server directory");
 		}
 		try (Stream<Path> files = Files.list(server)) {
-			return files.filter(path -> path.getFileName().toString().startsWith("com.microsoft.java.debug.plugin-")
-					&& path.getFileName().toString().endsWith(".jar")).findFirst()
+			return files.filter(path -> isJavaDebugPlugin(path)).findFirst()
 				.orElseThrow(() -> new IOException("The java-debug plugin jar was not found in " + server));
 		}
+	}
+
+	/**
+	 * Reports whether a file is the java-debug OSGi bundle.
+	 * @param path candidate file
+	 * @return {@code true} for the plugin JAR
+	 */
+	private static boolean isJavaDebugPlugin(Path path) {
+		String name = path.getFileName().toString();
+		return name.startsWith("com.microsoft.java.debug.plugin-") && name.endsWith(".jar");
 	}
 
 }
