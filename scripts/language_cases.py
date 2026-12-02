@@ -302,32 +302,36 @@ DEBUGGABLE = tuple(DEBUG_SAMPLES)
 NOT_DEBUGGABLE = "cpp"
 
 
-def test_payload(language: str, code: str, input_text: str = "", timeout_ms: int = 30_000) -> dict:
+def test_payload(language: str, code: str, input_text: str = "", timeout_ms: int | None = None) -> dict:
     """Builds a ``/test`` payload for one language."""
 
     spec = LANGUAGES[language]
-    return {
+    payload = {
         "language": language,
         "fileName": spec["file"],
         "code": code,
         "input": input_text,
-        "timeoutMs": timeout_ms,
         "memoryMb": spec["memory"],
     }
+    if timeout_ms is not None:
+        payload["timeoutMs"] = timeout_ms
+    return payload
 
 
-def submit_payload(language: str, subtasks: list[dict], timeout_ms: int = 30_000) -> dict:
+def submit_payload(language: str, subtasks: list[dict], timeout_ms: int | None = None) -> dict:
     """Builds a ``/submit`` payload for one language."""
 
     spec = LANGUAGES[language]
-    return {
+    payload = {
         "language": language,
         "fileName": spec["file"],
         "code": spec["sum"],
-        "timeoutMs": timeout_ms,
         "memoryMb": spec["memory"],
         "subtasks": subtasks,
     }
+    if timeout_ms is not None:
+        payload["timeoutMs"] = timeout_ms
+    return payload
 
 
 def sum_case(language: str, a: int, b: int) -> tuple[dict, str]:

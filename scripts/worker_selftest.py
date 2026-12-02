@@ -205,14 +205,14 @@ async def run_test_suite(server: FakeServer, timing: bool) -> None:
 async def run_submit_suite(server: FakeServer) -> None:
     for language in cases.LANGUAGES:
         payload = cases.submit_payload(language, [
-            {"timeoutMs": 30_000, "cases": [
+            {"cases": [
                 {"input": "3 4\n", "expectedOutput": "7\n"},
                 {"input": "10 20\n", "expectedOutput": "30\n"},
             ]},
-            {"timeoutMs": 30_000, "cases": [
+            {"cases": [
                 {"input": "1 2\n", "expectedOutput": "3\n"},
             ]},
-            {"timeoutMs": 30_000, "cases": [
+            {"cases": [
                 {"input": "1 2\n", "expectedOutput": "4\n"},
             ]},
         ])
@@ -258,7 +258,6 @@ async def run_debug_suite(server: FakeServer, timeout: float) -> None:
                 "code": sample["code"],
                 "input": "",
                 "breakpoints": [sample["breakpoint"]],
-                "timeoutMs": int(timeout * 1000),
             }, timeout=60)
             check(ack.get("state") == "started", f"/debug {language} ack: {ack}")
             events = await collect_events(server, request_id, queue, timeout)
