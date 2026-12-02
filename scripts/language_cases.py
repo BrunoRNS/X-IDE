@@ -36,7 +36,7 @@ LANGUAGES: dict[str, dict] = {
             "if(((i*31+j*17)&1)==0)c++;printf(\"%lld\\n\",c);return 0;}\n"
         ),
         "n_linear": 5_000_000,
-        "n_quadratic": 30_000,
+        "n_quadratic": 50_000,
     },
     "cpp": {
         "file": "main.cpp",
