@@ -153,7 +153,7 @@ LANGUAGES: dict[str, dict] = {
             "println(c)\n"
         ),
         "n_linear": 2_000_000,
-        "n_quadratic": 48_000,
+        "n_quadratic": 60_000,
     },
     "groovy": {
         "file": "main.groovy",
