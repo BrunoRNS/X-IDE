@@ -244,6 +244,111 @@ LANGUAGES: dict[str, dict] = {
     },
 }
 
+IO_SAMPLES: dict[str, dict] = {
+    "c": {
+        "code": (
+            "#include <stdio.h>\n"
+            "int main(void) { int value; if (scanf(\"%d\", &value) != 1) return 1;"
+            "printf(\"%d\\n\", value); return 0; }\n"
+        ),
+        "input": "42\n",
+        "output": "42\n",
+    },
+    "cpp": {
+        "code": (
+            "#include <bits/stdc++.h>\n"
+            "using namespace std;\n"
+            "int main() { string line; if (!getline(cin, line)) return 1;"
+            "cout << line << '\\n'; return 0; }\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+    },
+    "java": {
+        "code": (
+            "import java.util.Scanner;\n"
+            "public class Main {\n"
+            "    private static final Scanner SCANNER = new Scanner(System.in);\n"
+            "    public static void main(String[] args) {\n"
+            "        String value = SCANNER.nextLine();\n"
+            "        System.out.println(value);\n"
+            "    }\n"
+            "}\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+        "breakpoint": 6,
+    },
+    "kotlin": {
+        "code": "val value = readLine()!!\nprintln(value)\n",
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+    },
+    "python3": {
+        "code": "value = input()\nprint(value)\n",
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+        "breakpoint": 2,
+    },
+    "javascript": {
+        "code": (
+            "const fs = require('fs');\n"
+            "const input = fs.readFileSync(0, 'utf8').trimEnd();\n"
+            "console.log(input);\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+        "breakpoint": 3,
+    },
+    "go": {
+        "code": (
+            "package main\n"
+            "import \"fmt\"\n"
+            "func main() {\n"
+            "    var line string\n"
+            "    fmt.Scanln(&line)\n"
+            "    fmt.Println(line)\n"
+            "}\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+        "breakpoint": 6,
+    },
+    "rust": {
+        "code": (
+            "use std::io;\n"
+            "fn main() {\n"
+            "    let mut line = String::new();\n"
+            "    io::stdin().read_line(&mut line).unwrap();\n"
+            "    println!(\"{}\", line.trim_end());\n"
+            "}\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+    },
+    "groovy": {
+        "code": (
+            "def line = System.in.newReader().readLine()\n"
+            "println line\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+    },
+    "csharp": {
+        "code": (
+            "using System;\n"
+            "public class Program {\n"
+            "    public static void Main(string[] args) {\n"
+            "        string line = Console.ReadLine();\n"
+            "        Console.WriteLine(line);\n"
+            "    }\n"
+            "}\n"
+        ),
+        "input": "io-check-42\n",
+        "output": "io-check-42\n",
+    },
+}
+
 # Source that must be rejected by the compiler of each compiled language.
 COMPILE_ERRORS = {
     "c": "#include <stdio.h>\nint main( { return 0; }\n",
@@ -338,6 +443,13 @@ def sum_case(language: str, a: int, b: int) -> tuple[dict, str]:
     """Returns the two-integer sample payload and its expected output."""
 
     return test_payload(language, LANGUAGES[language]["sum"], f"{a} {b}\n"), f"{a + b}\n"
+
+
+def io_case(language: str) -> tuple[dict, str]:
+    """Returns an input/print sample matching the client code examples."""
+
+    sample = IO_SAMPLES[language]
+    return test_payload(language, sample["code"], sample["input"]), sample["output"]
 
 
 def timing_case(language: str, quadratic: bool) -> tuple[dict, str, int]:

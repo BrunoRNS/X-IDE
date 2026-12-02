@@ -163,6 +163,13 @@ async def run_test_suite(server: FakeServer, timing: bool) -> None:
         check(isinstance(result.get("time"), (int, float)), f"/test {language} time: {result}")
     print(f"ok   /test output for {len(cases.LANGUAGES)} languages")
 
+    for language in cases.LANGUAGES:
+        payload, expected = cases.io_case(language)
+        result = await server.request("/test", payload)
+        check(result.get("output") == expected, f"/test {language} input/print: {result}")
+        check(result.get("timeout") is False, f"/test {language} input/print timeout: {result}")
+    print(f"ok   /test input/print for {len(cases.LANGUAGES)} languages")
+
     for language, code in cases.COMPILE_ERRORS.items():
         result = await server.request("/test", cases.test_payload(language, code, "", 30_000))
         check(result.get("compileError") is True, f"/test {language} compile error: {result}")

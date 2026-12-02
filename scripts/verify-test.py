@@ -37,6 +37,15 @@ async def verify() -> None:
             client.check(type(result.get("time")) in (int, float), f"{language} time: {result}")
             print(f"ok   /test {language} expected output")
 
+        for language in cases.LANGUAGES:
+            payload, expected = cases.io_case(language)
+            result = await client.request(ws, "/test", payload)
+            client.check(result.get("output") == expected,
+                         f"{language} input/print output: {result}")
+            client.check(result.get("timeout") is False,
+                         f"{language} input/print timeout: {result}")
+            print(f"ok   /test {language} input/print")
+
         result = await client.request(
             ws,
             "/test",
