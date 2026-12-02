@@ -14,6 +14,10 @@ Key rules:
 - requests may carry their own `timeoutMs` and `memoryMb`; omitted timeouts use a
   language-specific worker default, while server-supplied exercise and subtask limits take
   precedence;
+- `/test` and `/submit` apply minimum address-space limits when a requested `memoryMb` is
+  lower: 128 MB for JavaScript/Python, 512 MB for C/C++/C#/Rust, and 1024 MB for
+  Java/Kotlin/Groovy/Go. Go needs the larger virtual-address allowance to start its runtime
+  under `RLIMIT_AS`; it does not imply 1 GB of resident memory;
 - every message on the wire is JSON (`SocketMessage` with `route`, `payload` and an optional
   `requestId`); the server generates the id and the worker echoes it, so concurrent calls
   on the same route cannot be confused;
