@@ -1,0 +1,59 @@
+package org.xide.language;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class LanguageTest {
+
+	@Test
+	void resolvesByIdAliasAndCase() {
+		assertEquals(Language.JAVASCRIPT, Language.fromId("JS").orElseThrow());
+		assertEquals(Language.PYTHON, Language.fromId("python").orElseThrow());
+		assertEquals(Language.CPP, Language.fromId("c++").orElseThrow());
+	}
+
+	@Test
+	void resolvesByExtensionWithOrWithoutDot() {
+		assertEquals(Language.PYTHON, Language.fromExtension("py").orElseThrow());
+		assertEquals(Language.CPP, Language.fromExtension(".cpp").orElseThrow());
+	}
+
+	@Test
+	void resolvePrefersTheExplicitId() {
+		assertEquals(Language.CPP, Language.resolve("cpp", "main.py"));
+		assertEquals(Language.PYTHON, Language.resolve(null, "main.py"));
+	}
+
+	@Test
+	void rejectsUnknownLanguages() {
+		assertTrue(Language.fromId("brainfuck").isEmpty());
+		assertThatThrownBy(() -> Language.resolve("brainfuck", "main.unknown"))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void onlySimpleIdeDebugLanguagesAreDebuggable() {
+		assertTrue(Language.JAVA.debuggable());
+		assertTrue(Language.GO.debuggable());
+		assertTrue(Language.JAVASCRIPT.debuggable());
+		assertTrue(Language.PYTHON.debuggable());
+		assertTrue(!Language.C.debuggable());
+		assertTrue(!Language.CPP.debuggable());
+		assertTrue(!Language.CSHARP.debuggable());
+		assertTrue(!Language.RUST.debuggable());
+		assertTrue(!Language.KOTLIN.debuggable());
+		assertTrue(!Language.GROOVY.debuggable());
+	}
+
+	@Test
+	void sanitizesClientFileNames() {
+		assertEquals("main.py", Language.PYTHON.safeFileName(null));
+		assertEquals("main.py", Language.PYTHON.safeFileName("../../etc/passwd"));
+		assertEquals("solution.py", Language.PYTHON.safeFileName("solution.py"));
+		assertEquals("main.py", Language.PYTHON.safeFileName("solution.cpp"));
+	}
+
+}
