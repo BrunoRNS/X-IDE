@@ -1,5 +1,6 @@
 package org.xide.sandbox;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
@@ -32,6 +33,10 @@ import io.simpleide.language.AbstractLanguage;
  * once per input. Each process is wrapped by {@link NSJailProfile}, receives the complete
  * input followed by EOF, and returns its merged output. Temporary artifacts are removed
  * by the language's own cleanup hook when the program is closed.
+ *
+ * <p>
+ * Every synchronous execution starts by cleaning the sandbox temporary directory, so a
+ * program never observes files left behind by a previous student.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -97,9 +102,9 @@ public final class SandboxedProgram implements AutoCloseable {
 			workspace = Files.createDirectories(workspaceRoot.resolve("exec-" + UUID.randomUUID()));
 			SandboxPermissions.prepareWorkspace(workspace);
 			Path source = workspace.resolve(language.safeFileName(fileName));
-			Files.writeString(source, code == null ? "" : code, StandardCharsets.UTF_8);
+			String content = code == null ? "" : code;
+			Files.writeString(source, content, StandardCharsets.UTF_8);
 			SandboxPermissions.makeReadable(source);
-
 			AbstractLanguage delegate = Languages.create(source);
 			SandboxPermissions.exposeLanguageArtifacts(delegate);
 			List<List<String>> commands = commandsOf(delegate);
@@ -121,6 +126,11 @@ public final class SandboxedProgram implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Reads a reflective field from the SIMPLE-IDE language API.
+	 * @param name field name
+	 * @return the accessible field
+	 */
 	private static Field field(String name) {
 		try {
 			Field field = AbstractLanguage.class.getDeclaredField(name);
@@ -132,6 +142,11 @@ public final class SandboxedProgram implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Reads a reflective method from the SIMPLE-IDE language API.
+	 * @param name method name
+	 * @return the accessible method
+	 */
 	private static Method method(String name) {
 		try {
 			Method method = AbstractLanguage.class.getDeclaredMethod(name);
@@ -143,6 +158,11 @@ public final class SandboxedProgram implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Extracts the compiler and execution commands from a SIMPLE-IDE language.
+	 * @param language language instance
+	 * @return the commands, with the execution command last
+	 */
 	@SuppressWarnings("unchecked")
 	private static List<List<String>> commandsOf(AbstractLanguage language) {
 		try {
@@ -165,6 +185,12 @@ public final class SandboxedProgram implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Applies the language memory floor to a client supplied limit.
+	 * @param language requested language
+	 * @param requested requested memory in megabytes
+	 * @return the effective memory limit
+	 */
 	private static int effectiveMemoryMb(Language language, int requested) {
 		int floor = switch (language) {
 			case JAVA, KOTLIN, GROOVY -> 1_024;
@@ -174,6 +200,12 @@ public final class SandboxedProgram implements AutoCloseable {
 		return Math.max(Math.max(16, requested), floor);
 	}
 
+	/**
+	 * Builds the minimal environment used by one sandboxed process.
+	 * @param workspace per-execution workspace
+	 * @param memoryMb memory limit in megabytes
+	 * @return the environment variables
+	 */
 	private static Map<String, String> environment(Path workspace, int memoryMb) {
 		Map<String, String> environment = new HashMap<>();
 		environment.put("HOME", workspace.resolve("home").toString());
@@ -187,14 +219,22 @@ public final class SandboxedProgram implements AutoCloseable {
 		environment.put("GOMODCACHE", workspace.resolve("go").resolve("pkg").resolve("mod").toString());
 		environment.put("JAVA_TOOL_OPTIONS",
 				"-Xmx" + Math.max(128, memoryMb - 128) + "m -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
-		// HOME points at the sandbox workspace, so a rustup-based rustc cannot find
-		// its toolchain unless these roots are carried over from the worker.
+		String path = System.getenv("PATH");
+		if (path == null || path.isBlank()) {
+			path = "/usr/local/bin:/usr/bin:/bin";
+		}
+		environment.put("PATH", path);
 		copyToolchainRoot(environment, "RUSTUP_HOME", ".rustup");
 		copyToolchainRoot(environment, "CARGO_HOME", ".cargo");
-		environment.put("PATH", System.getenv().getOrDefault("PATH", "/usr/local/bin:/usr/bin:/bin"));
 		return Map.copyOf(environment);
 	}
 
+	/**
+	 * Carries a toolchain root from the worker environment into the sandbox.
+	 * @param environment sandbox environment
+	 * @param name environment variable name
+	 * @param fallbackDirectory directory below the worker home
+	 */
 	private static void copyToolchainRoot(Map<String, String> environment, String name, String fallbackDirectory) {
 		String value = System.getenv(name);
 		if (value == null || value.isBlank()) {
@@ -202,9 +242,11 @@ public final class SandboxedProgram implements AutoCloseable {
 			if (home == null) {
 				return;
 			}
-			value = Path.of(home, fallbackDirectory).toString();
+			Path fallback = Path.of(home, fallbackDirectory);
+			value = fallback.toString();
 		}
-		if (Files.isDirectory(Path.of(value))) {
+		Path directory = Path.of(value);
+		if (Files.isDirectory(directory)) {
 			environment.put(name, value);
 		}
 	}
@@ -251,19 +293,32 @@ public final class SandboxedProgram implements AutoCloseable {
 		return run(executeCommand, input, timeoutMs, effectiveMemoryMb(language, memoryMb));
 	}
 
+	/**
+	 * Cleans the sandbox temporary directory and runs one command under nsjail.
+	 * @param command command to run
+	 * @param input standard input
+	 * @param timeoutMs timeout in milliseconds
+	 * @param executionMemoryMb memory limit in megabytes
+	 * @return the captured outcome
+	 * @throws InterruptedException when the caller is interrupted
+	 */
 	private ProcessOutcome run(List<String> command, String input, long timeoutMs, int executionMemoryMb)
 			throws InterruptedException {
 		List<String> resolved = resolveExecutable(command);
+		CleanTmpUtil.clean(config, workspace);
 		try (NSJailProfile profile = NSJailProfile.create(config, NSJailProfile.Mode.EXECUTE, workspace, artifactRoot,
 				timeoutMs, executionMemoryMb)) {
-			return runner.run(profile.wrap(resolved), workspace, input, timeoutMs,
-					environment(workspace, executionMemoryMb));
+			List<String> wrapped = profile.wrap(resolved);
+			Map<String, String> environment = environment(workspace, executionMemoryMb);
+			return runner.run(wrapped, workspace, input, timeoutMs, environment);
 		}
 	}
 
 	/**
 	 * Resolves the executable to an absolute path. nsjail calls {@code execve} directly
 	 * and therefore does not search {@code PATH} like a shell would.
+	 * @param command original command
+	 * @return the command with an absolute executable path when it can be resolved
 	 */
 	private static List<String> resolveExecutable(List<String> command) {
 		if (command.isEmpty()) {
@@ -273,8 +328,12 @@ public final class SandboxedProgram implements AutoCloseable {
 		if (executable.contains("/")) {
 			return command;
 		}
-		String path = System.getenv().getOrDefault("PATH", "/usr/local/bin:/usr/bin:/bin");
-		for (String directory : path.split(java.io.File.pathSeparator)) {
+		String path = System.getenv("PATH");
+		if (path == null || path.isBlank()) {
+			path = "/usr/local/bin:/usr/bin:/bin";
+		}
+		String[] directories = path.split(File.pathSeparator);
+		for (String directory : directories) {
 			if (directory.isBlank()) {
 				continue;
 			}
@@ -317,7 +376,6 @@ public final class SandboxedProgram implements AutoCloseable {
 			EXECUTION_FINISHED.invoke(delegate);
 		}
 		catch (IllegalAccessException | InvocationTargetException ignored) {
-			// The language cleanup is best effort; the workspace is removed below.
 		}
 		SandboxPermissions.deleteRecursively(workspace);
 	}

@@ -1,6 +1,7 @@
 package org.xide.sandbox.time;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -64,8 +65,7 @@ class ExecutionQueueTest {
 		}
 	}
 
-	private static void submit(ExecutionQueue queue, java.util.concurrent.Callable<Void> task,
-			CountDownLatch finished) {
+	static void submit(ExecutionQueue queue, Callable<Void> task, CountDownLatch finished) {
 		try {
 			queue.submit(task);
 		}

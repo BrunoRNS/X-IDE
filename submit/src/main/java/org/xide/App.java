@@ -2,6 +2,8 @@ package org.xide;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -46,37 +48,89 @@ public final class App {
 	 * @throws IOException when the workspace cannot be created
 	 */
 	public static void main(String[] args) throws IOException {
-		if (args.length > 0 && "--check-toolchains".equals(args[0])) {
+		if (isToolchainCheck(args)) {
 			checkToolchains();
 			return;
 		}
 		SubmitConfig config = SubmitConfig.fromEnvironment();
-		Files.createDirectories(config.workspaceRoot());
-		Files.createDirectories(config.workspaceRoot().resolve("tmp"));
-
+		prepareWorkspace(config);
 		Languages.installAvailable();
 		if (config.validateToolchains()) {
 			ValidateToolchains.requireAll();
 		}
-
 		WorkerService service = WorkerService.create(config);
-		// The scanner returns an immutable list; keep only the roles enabled for this
-		// worker before the client is built.
-		List<Object> controllers = new java.util.ArrayList<>(WebSocketScanner.scan(CONTROLLER_PACKAGE));
-		controllers
-			.removeIf(controller -> controller instanceof WorkerFeature feature && !config.roleEnabled(feature.role()));
-		controllers.stream()
-			.filter(WorkerFeature.class::isInstance)
-			.map(WorkerFeature.class::cast)
-			.forEach(service::registerFeature);
-
+		List<Object> controllers = selectedControllers(config);
+		registerFeatures(service, controllers);
 		WorkerClient client = new WorkerClient(config, controllers);
 		service.setEventSink((route, payload) -> client.send(SocketMessage.text(route, payload)));
-		service.setConnectionProbe(client::isConnected);
-		Runtime.getRuntime().addShutdownHook(new Thread(service::close, "xide-worker-shutdown"));
-
+		service.setConnectionProbe(() -> client.isConnected());
+		installShutdownHook(service);
 		LOGGER.info(() -> "Worker roles " + config.roles() + " connecting to " + config.serverUrl());
 		client.runForever();
+	}
+
+	/**
+	 * Reports whether the command only checks the installed toolchains.
+	 * @param args command line arguments
+	 * @return {@code true} for {@code --check-toolchains}
+	 */
+	private static boolean isToolchainCheck(String[] args) {
+		return args.length > 0 && "--check-toolchains".equals(args[0]);
+	}
+
+	/**
+	 * Creates the worker workspace before any execution starts.
+	 * @param config worker configuration
+	 * @throws IOException when the workspace cannot be created
+	 */
+	private static void prepareWorkspace(SubmitConfig config) throws IOException {
+		Path root = config.workspaceRoot();
+		Files.createDirectories(root);
+		Path temporary = root.resolve("tmp");
+		Files.createDirectories(temporary);
+	}
+
+	/**
+	 * Scans the worker controllers and keeps only the roles enabled in this process.
+	 * @param config worker configuration
+	 * @return the controllers to register
+	 */
+	private static List<Object> selectedControllers(SubmitConfig config) {
+		List<Object> scanned = WebSocketScanner.scan(CONTROLLER_PACKAGE);
+		List<Object> controllers = new ArrayList<>();
+		for (Object controller : scanned) {
+			if (controller instanceof WorkerFeature feature) {
+				if (config.roleEnabled(feature.role())) {
+					controllers.add(controller);
+				}
+			}
+			else {
+				controllers.add(controller);
+			}
+		}
+		return controllers;
+	}
+
+	/**
+	 * Registers every controller that contributes a worker feature.
+	 * @param service worker runtime
+	 * @param controllers selected controllers
+	 */
+	private static void registerFeatures(WorkerService service, List<Object> controllers) {
+		for (Object controller : controllers) {
+			if (controller instanceof WorkerFeature feature) {
+				service.registerFeature(feature);
+			}
+		}
+	}
+
+	/**
+	 * Installs the shutdown hook that closes the worker runtime.
+	 * @param service worker runtime
+	 */
+	private static void installShutdownHook(WorkerService service) {
+		Thread hook = new Thread(() -> service.close(), "xide-worker-shutdown");
+		Runtime.getRuntime().addShutdownHook(hook);
 	}
 
 	/**

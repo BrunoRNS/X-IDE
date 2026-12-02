@@ -7,14 +7,13 @@ import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -78,7 +77,9 @@ public final class WorkerClient {
 	 */
 	public WorkerClient(SubmitConfig config, List<Object> controllers) {
 		this.config = config;
-		controllers.forEach(router::register);
+		for (Object controller : controllers) {
+			router.register(controller);
+		}
 	}
 
 	/**
@@ -109,32 +110,62 @@ public final class WorkerClient {
 		}
 	}
 
+	/**
+	 * Opens one connection to the main server.
+	 * @throws IOException when the server cannot be resolved or reached
+	 * @throws DeploymentException when the WebSocket endpoint cannot be deployed
+	 * @throws GeneralSecurityException when the TLS context cannot be created
+	 */
 	private void connect() throws IOException, DeploymentException, GeneralSecurityException {
 		ClientManager clientManager = ClientManager.createClient();
 		URI uri = URI.create(withToken(config.serverUrl()));
 		verifyPinnedServer(uri);
-		if ("wss".equalsIgnoreCase(uri.getScheme())) {
-			SSLContext sslContext = SSLContext.getInstance("TLS");
-			sslContext.init(null,
-					new TrustManager[] { new PinnedTrustManager(config.tlsFingerprint(), config.tlsCertificate()) },
-					null);
-			SslEngineConfigurator sslConfigurator = new SslEngineConfigurator(sslContext);
-			// The certificate is authenticated by fingerprint. Hostname verification
-			// would reject the container name when the certificate SAN only contains
-			// the LAN address.
-			sslConfigurator.setHostVerificationEnabled(false);
-			clientManager.getProperties().put(ClientProperties.SSL_ENGINE_CONFIGURATOR, sslConfigurator);
+		if (isSecure(uri)) {
+			configureSsl(clientManager);
 		}
-		// A worker only ever talks to its configured main server. Redirects could move
-		// the connection to another host, so they stay disabled.
-		clientManager.getProperties().put(ClientProperties.REDIRECT_ENABLED, false);
+		disableRedirects(clientManager);
 		closed = new CountDownLatch(1);
 		manager = clientManager;
 		session = clientManager.connectToServer(new WorkerEndpoint(router, this), uri);
 	}
 
 	/**
+	 * Reports whether the endpoint uses TLS.
+	 * @param uri endpoint URI
+	 * @return {@code true} for {@code wss}
+	 */
+	private static boolean isSecure(URI uri) {
+		return "wss".equalsIgnoreCase(uri.getScheme());
+	}
+
+	/**
+	 * Installs the fingerprint trust manager. Hostname verification stays disabled
+	 * because the certificate is authenticated by fingerprint, not by its SAN.
+	 * @param clientManager Tyrus client
+	 * @throws GeneralSecurityException when the TLS context cannot be created
+	 */
+	private void configureSsl(ClientManager clientManager) throws GeneralSecurityException {
+		SSLContext sslContext = SSLContext.getInstance("TLS");
+		TrustManager trustManager = new PinnedTrustManager(config.tlsFingerprint(), config.tlsCertificate());
+		sslContext.init(null, new TrustManager[] { trustManager }, null);
+		SslEngineConfigurator sslConfigurator = new SslEngineConfigurator(sslContext);
+		sslConfigurator.setHostVerificationEnabled(false);
+		clientManager.getProperties().put(ClientProperties.SSL_ENGINE_CONFIGURATOR, sslConfigurator);
+	}
+
+	/**
+	 * Disables HTTP redirects so the worker cannot be moved to another host.
+	 * @param clientManager Tyrus client
+	 */
+	private static void disableRedirects(ClientManager clientManager) {
+		clientManager.getProperties().put(ClientProperties.REDIRECT_ENABLED, false);
+	}
+
+	/**
 	 * Builds the connect URL, appending the optional shared worker token.
+	 * @param url configured server URL
+	 * @return the URL including the token
+	 * @throws IOException when the token cannot be encoded
 	 */
 	private String withToken(String url) throws IOException {
 		String token = config.workerToken();
@@ -142,13 +173,16 @@ public final class WorkerClient {
 			return url;
 		}
 		String separator = url.contains("?") ? "&" : "?";
-		return url + separator + "token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+		String encoded = URLEncoder.encode(token, StandardCharsets.UTF_8);
+		return url + separator + "token=" + encoded;
 	}
 
 	/**
 	 * Refuses to connect when the main server does not resolve to the single address
 	 * captured at startup. Both the pin and the URL host may be names or literal IPs;
 	 * resolution failures are fatal instead of silently disabling the check.
+	 * @param uri endpoint URI
+	 * @throws IOException when the resolved address does not match the pin
 	 */
 	private void verifyPinnedServer(URI uri) throws IOException {
 		String pinned = config.serverIp();
@@ -158,32 +192,63 @@ public final class WorkerClient {
 		}
 		Set<String> allowed = resolveAddresses(pinned);
 		Set<String> target = resolveAddresses(host);
-		if (allowed.stream().noneMatch(target::contains)) {
+		if (!containsAny(allowed, target)) {
 			throw new IOException(
 					"The main server " + host + " resolves to " + target + " but this worker is pinned to " + pinned
 							+ " (" + allowed + "); restart the worker JAR to change it");
 		}
 	}
 
+	/**
+	 * Reports whether two address sets overlap.
+	 * @param allowed pinned addresses
+	 * @param target resolved endpoint addresses
+	 * @return {@code true} when at least one address matches
+	 */
+	private static boolean containsAny(Set<String> allowed, Set<String> target) {
+		for (String address : allowed) {
+			if (target.contains(address)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Resolves a host to its address set.
+	 * @param host host name or literal address
+	 * @return the resolved addresses
+	 * @throws IOException when the host cannot be resolved
+	 */
 	private static Set<String> resolveAddresses(String host) throws IOException {
 		if (host.matches("[0-9a-fA-F:.]+")) {
 			return Set.of(host);
 		}
 		try {
-			return Arrays.stream(InetAddress.getAllByName(host))
-				.map(InetAddress::getHostAddress)
-				.collect(Collectors.toSet());
+			InetAddress[] resolved = InetAddress.getAllByName(host);
+			Set<String> addresses = new HashSet<>();
+			for (InetAddress address : resolved) {
+				addresses.add(address.getHostAddress());
+			}
+			return Set.copyOf(addresses);
 		}
 		catch (UnknownHostException error) {
 			throw new IOException("Unable to resolve pinned server address " + host, error);
 		}
 	}
 
-	void opened(Session opened) {
+	/**
+	 * Records the session opened by the endpoint.
+	 * @param opened opened session
+	 */
+	public void opened(Session opened) {
 		this.session = opened;
 	}
 
-	void closed() {
+	/**
+	 * Releases the reconnect loop after the endpoint closes.
+	 */
+	public void closed() {
 		closed.countDown();
 	}
 
@@ -216,6 +281,9 @@ public final class WorkerClient {
 		return active != null && active.isOpen();
 	}
 
+	/**
+	 * Closes the current session and client without failing the reconnect loop.
+	 */
 	private void closeQuietly() {
 		Session active = session;
 		if (active != null && active.isOpen()) {
@@ -223,7 +291,6 @@ public final class WorkerClient {
 				active.close();
 			}
 			catch (IOException ignored) {
-				// The reconnect loop opens a fresh session.
 			}
 		}
 		ClientManager activeManager = manager;

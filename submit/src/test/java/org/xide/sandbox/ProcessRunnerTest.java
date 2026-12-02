@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 
 class ProcessRunnerTest {
 
-	private static List<String> javaCommand(String mainClass) {
-		Path java = Path.of(System.getProperty("java.home"), "bin", "java");
-		return List.of(java.toString(), "-cp", System.getProperty("java.class.path"), mainClass);
+	static List<String> javaCommand(String mainClass) {
+		Path javaBinary = Path.of(System.getProperty("java.home"), "bin", "java");
+		return List.of(javaBinary.toString(), "-cp", System.getProperty("java.class.path"), mainClass);
 	}
 
 	@Test

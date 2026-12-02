@@ -175,7 +175,7 @@ public final class WorkerService implements AutoCloseable {
 				feature.close();
 			}
 			catch (RuntimeException ignored) {
-				// A feature must not prevent the queue from stopping.
+				continue;
 			}
 		}
 		features.clear();

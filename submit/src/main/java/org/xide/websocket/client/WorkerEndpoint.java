@@ -45,15 +45,21 @@ public final class WorkerEndpoint {
 		this.client = client;
 	}
 
+	/**
+	 * Starts the handshake after the WebSocket connects.
+	 * @param session opened session
+	 */
 	@OnOpen
 	public void onOpen(Session session) {
 		client.opened(session);
 		LOGGER.info(() -> "Connected to the main server: " + session.getRequestURI());
-		// The main server records this worker IP only after a successful ping/pong and
-		// keeps it for the lifetime of its JVM.
 		client.send(SocketMessage.text("/develop/ping", SocketMessage.PING));
 	}
 
+	/**
+	 * Dispatches one request and sends its response.
+	 * @param json encoded request frame
+	 */
 	@OnMessage
 	public void onMessage(String json) {
 		SocketMessage message = null;
@@ -61,12 +67,14 @@ public final class WorkerEndpoint {
 			SocketMessage incoming = SocketMessageCodec.decode(json);
 			message = incoming;
 			if (incoming.response()) {
-				// A response to a worker-initiated request (for example the handshake
-				// ping). Dispatching it again would answer the answer forever.
 				return;
 			}
 			Optional<SocketMessage> response = router.dispatch(incoming);
-			response.map(reply -> withRequestId(reply, incoming.requestId())).ifPresent(client::send);
+			if (response.isPresent()) {
+				SocketMessage reply = response.get();
+				SocketMessage correlated = withRequestId(reply, incoming.requestId());
+				client.send(correlated);
+			}
 		}
 		catch (Exception error) {
 			LOGGER.log(Level.WARNING, "Worker route failed", error);
