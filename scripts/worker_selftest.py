@@ -137,6 +137,7 @@ async def start_worker(server: FakeServer, roles: str, workspace: Path) -> async
         "SUBMIT_SERVER_PORT": str(server.port),
         "SUBMIT_WORKER_TOKEN": "self-test",
         "SUBMIT_WORKSPACE": str(workspace),
+        "SUBMIT_NSJAIL_PATH": str(workspace / "nsjail-disabled"),
         "SUBMIT_REQUIRE_NSJAIL": "false",
         "SUBMIT_VALIDATE_TOOLCHAINS": "true",
         "SUBMIT_ROLES": roles,
