@@ -68,15 +68,15 @@ async def verify() -> None:
                 [sample["breakpoint"]],
             ), sample["expected"])
 
-        await verify_valid(ws, "python3", payload(
-            "python3",
-            "main.py",
-            "import sys\n"
-            "data = sys.stdin.read()\n"
-            "print(len(data.splitlines()))\n",
-            [3],
-            "alpha\nbeta\n",
-        ), "2")
+        for language in cases.DEBUGGABLE:
+            sample = cases.IO_SAMPLES[language]
+            await verify_valid(ws, language, payload(
+                language,
+                cases.LANGUAGES[language]["file"],
+                sample["code"],
+                [sample["breakpoint"]],
+                sample["input"],
+            ), sample["output"].strip())
 
         invalid = [
             ("python3", "main.py", "def broken(:\n    pass\n"),
