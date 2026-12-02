@@ -251,7 +251,7 @@ COMPILE_ERRORS = {
     "rust": "fn main( { }\n",
     "go": "package main\nfunc main( {\n",
     "java": "public class Main { int x = ; }\n",
-    "kotlin": "fun main( {\n",
+    "kotlin": "val value: Int = \"not an int\"\nprintln(value)\n",
     "groovy": "def x = \n",
     "csharp": "class Program { static void Main( { } }\n",
 }
