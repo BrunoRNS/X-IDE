@@ -90,7 +90,7 @@ knows the worker token and never receives credentials or student identity.
 | `SUBMIT_SANDBOX_UID` / `SUBMIT_SANDBOX_GID` | UID/GID mapped to root inside the sandbox | `65534` |
 | `SUBMIT_QUEUE_CAPACITY` | Maximum queued executions | `64` |
 | `SUBMIT_MEMORY_MB` | Default memory limit | `256` |
-| `SUBMIT_DEFAULT_TIMEOUT_MS` | Default execution timeout | `5000` |
+| `SUBMIT_DEFAULT_TIMEOUT_MS` | Base for per-language `/test` and `/submit` defaults | `2000` |
 | `SUBMIT_MAX_TIMEOUT_MS` | Maximum accepted timeout | `60000` |
 | `SUBMIT_COMPILE_TIMEOUT_MS` | Compilation timeout | `30000` |
 | `SUBMIT_DEBUG_TIMEOUT_MS` | Maximum debug session running time | `120000` |
@@ -101,6 +101,13 @@ knows the worker token and never receives credentials or student identity.
 | `SUBMIT_VALIDATE_TOOLCHAINS` | Verify toolchains at startup | `true` |
 | `SUBMIT_FIREWALL_ENABLED` | Apply the container egress firewall at startup | `true` |
 | `SUBMIT_DNS_IP` / `SUBMIT_DNS_PORT` | Docker DNS endpoint allowed through the firewall | `127.0.0.11:53` |
+
+When a request omits `timeoutMs`, `/test` and `/submit` scale
+`SUBMIT_DEFAULT_TIMEOUT_MS` by language: C, C++, Go and Rust use 1×; Java, C#, JavaScript
+and Python use 2×; Groovy uses 3×; Kotlin uses 4×. An explicit request timeout overrides
+that default, and a subtask timeout overrides the request timeout. All values are capped
+by `SUBMIT_MAX_TIMEOUT_MS`. Debug requests default to 120 seconds for Java and 60 seconds
+for Go, JavaScript and Python; `SUBMIT_DEBUG_TIMEOUT_MS` caps them.
 
 The pin is checked on both sides: the server accepts only the first authenticated address
 for the lifetime of its JVM, and the worker refuses to connect unless its configured host

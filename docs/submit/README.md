@@ -11,7 +11,9 @@ those features. `/develop/ping` and `/sandbox/status` are always available.
 
 Key rules:
 
-- every request carries its own `timeoutMs` and `memoryMb`;
+- requests may carry their own `timeoutMs` and `memoryMb`; omitted timeouts use a
+  language-specific worker default, while server-supplied exercise and subtask limits take
+  precedence;
 - every message on the wire is JSON (`SocketMessage` with `route`, `payload` and an optional
   `requestId`); the server generates the id and the worker echoes it, so concurrent calls
   on the same route cannot be confused;
@@ -40,6 +42,10 @@ file names are also accepted.
 
 Compiles once (if needed), runs once with the complete input, and returns the merged
 stdout/stderr when the program ends or the timeout expires.
+
+If `timeoutMs` is omitted, the worker scales `SUBMIT_DEFAULT_TIMEOUT_MS` by language:
+C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python use 2×, Groovy uses 3× and Kotlin uses
+4×. The default base is 2000 ms; the configured maximum still caps the result.
 
 Request payload:
 
@@ -77,8 +83,8 @@ Compilation error (`compileError` appears only in this case):
 Compiles once and runs every case of every subtask in a new process. A case passes only
 when it exits with code `0` before its timeout and the normalized output equals
 `expectedOutput`. A subtask passes when all its cases pass; `passed` is the AND of all
-subtasks. The subtask limits override the request limits, which override the worker
-configuration.
+subtasks. The timeout priority is subtask, request, then the language-specific worker
+default described above.
 
 Request payload:
 
@@ -121,6 +127,9 @@ An empty `subtasks` list, or a subtask without `cases`, is rejected with an expl
 
 Starts a Debug Adapter Protocol session. The ack is immediate; events arrive later on
 `/debug/event` until one terminal event.
+
+When omitted, `timeoutMs` defaults to 120 seconds for Java and 60 seconds for Go,
+JavaScript and Python; `SUBMIT_DEBUG_TIMEOUT_MS` is the maximum.
 
 Request payload:
 
