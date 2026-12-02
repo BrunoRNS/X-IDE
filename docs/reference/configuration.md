@@ -66,6 +66,56 @@ When a user creates a classroom folder through the web UI:
 
 This is designed for distributing course materials (HTML, PDF, assets) within a trusted classroom network.
 
+## Isolated Submit Worker
+
+The `submit` service runs untrusted code in `nsjail`. It only makes outbound WebSocket
+connections to the main server and is never published on a host port. In the Compose stack
+it joins the dedicated `submit-network` (`172.20.0.0/24`); the separate downloadable bundle
+connects to any reachable server instead. The server is the only component that knows the
+student: it authenticates the session and forwards execution requests. The worker only
+knows the worker token and never receives credentials or student identity.
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `SUBMIT_ROLES` | Features served by this worker: `all`, or a comma-separated subset of `test`, `debug`, `submit` | `all` |
+| `SUBMIT_SERVER_URL` | Main server WebSocket endpoint; this is the actual connection target | `wss://full-server:8443/ws/submit` |
+| `SUBMIT_SERVER_IP` | Single allowed server address/hostname (pin). Must resolve to the same host as `SUBMIT_SERVER_URL` | `172.20.0.10` |
+| `SUBMIT_SERVER_PORT` | Main server WSS port allowed by the firewall | `8443` |
+| `SUBMIT_WORKER_TOKEN` | **Required** shared secret in the worker handshake | `change-this-worker-token` |
+| `SUBMIT_ALLOW_UNTOKENED_WORKER` | Local-dev escape hatch; never enables in production | `false` |
+| `SUBMIT_TLS_FINGERPRINT` | Pinned SHA-256 certificate fingerprint; required for a standalone worker | empty |
+| `SUBMIT_TLS_CERT` | Certificate used to derive the fingerprint when none is configured | `/etc/nginx/certs/server.crt` |
+| `SUBMIT_WORKSPACE` | Per-execution workspace root inside the container | `/var/lib/xide/submit` |
+| `SUBMIT_NSJAIL_PATH` | Path to the `nsjail` executable | `/usr/sbin/nsjail` |
+| `SUBMIT_SANDBOX_UID` / `SUBMIT_SANDBOX_GID` | UID/GID mapped to root inside the sandbox | `65534` |
+| `SUBMIT_QUEUE_CAPACITY` | Maximum queued executions | `64` |
+| `SUBMIT_MEMORY_MB` | Default memory limit | `256` |
+| `SUBMIT_DEFAULT_TIMEOUT_MS` | Default execution timeout | `5000` |
+| `SUBMIT_MAX_TIMEOUT_MS` | Maximum accepted timeout | `60000` |
+| `SUBMIT_COMPILE_TIMEOUT_MS` | Compilation timeout | `30000` |
+| `SUBMIT_DEBUG_TIMEOUT_MS` | Maximum debug session running time | `120000` |
+| `SUBMIT_MAX_OUTPUT_BYTES` | Output cap per process | `1048576` |
+| `SUBMIT_REQUIRE_NSJAIL` | Fail when nsjail is missing (keep `true` in production) | `true` |
+| `SUBMIT_DEBUG_ENABLED` | Accept `/debug` sessions | `true` |
+| `SUBMIT_RECONNECT_DELAY_MS` | Delay before reconnecting after a disconnect | `5000` |
+| `SUBMIT_VALIDATE_TOOLCHAINS` | Verify toolchains at startup | `true` |
+| `SUBMIT_FIREWALL_ENABLED` | Apply the container egress firewall at startup | `true` |
+| `SUBMIT_DNS_IP` / `SUBMIT_DNS_PORT` | Docker DNS endpoint allowed through the firewall | `127.0.0.11:53` |
+
+The pin is checked on both sides: the server accepts only the first authenticated address
+for the lifetime of its JVM, and the worker refuses to connect unless its configured host
+resolves to the same address. A different address requires restarting the worker JAR and
+the server JVM. The firewall allows loopback, established connections, Docker DNS and only
+`SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT`. The sandbox user (UID/GID 65534) is dropped before
+that allow rule, so a debuggee sharing the container network namespace cannot reach the
+main server. IPv6 egress is dropped too.
+
+The `submit` Compose service runs the combined worker. The `worker-test`, `worker-debug`
+and `worker-submit` services are alternatives selected by profile; the server accepts one
+worker connection at a time, so use either the combined worker or one isolated role. The
+image build argument `WORKER_ROLE` sets the default `SUBMIT_ROLES` value, so the same
+Dockerfile can produce a combined image and role-specific images.
+
 ## Optional Features
 
 | Variable | Description | Default |
@@ -94,7 +144,7 @@ These can be passed as `make` arguments:
 | `CLIENT_ENDPOINT` | WebSocket endpoint for tests | `wss://localhost:8443/ws/socket` |
 | `CLIENT_ROUTE` | Route for `run-client` | `/develop/ping` |
 | `CLIENT_MESSAGE` | Message for `run-client` | `ping` |
-| `CLIENT_DEV_MODE` | Disable single-monitor check | `true` |
+| `CLIENT_DEV_MODE` | Client dev mode for `make run-dev-client`; disables the single-monitor check | `true` |
 | `RUN_SERVER_BUILD` | Set to `0` to skip image rebuild | `1` |
 
 ### Using Override Variables
@@ -148,6 +198,7 @@ MODEL_NAME=qwen2.5-coder:3b
 | `uploads_data` | User uploads | No - deleted |
 | `tls_certs` | TLS certificates | No - deleted |
 | `ollama_data` | AI models | No - deleted |
+| `submit_workspace` | Submit worker execution workspaces | No - deleted |
 
 To preserve data across restarts, use `make stop-server` (not `down -v`).
 
