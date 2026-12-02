@@ -34,8 +34,9 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 ```
 
 - `language` is the language id; when absent, it is inferred from `fileName`.
-- `timeoutMs` and `memoryMb` are the request-wide defaults. A subtask value overrides the
-  request value, which overrides the worker configuration.
+- `timeoutMs` and `memoryMb` are the request-wide defaults. A subtask timeout overrides
+  the request timeout; when both are absent, the language-specific worker default applies.
+  The configured maximum caps every timeout.
 - Each subtask carries one or more `cases`, each with `input` and `expectedOutput`.
 - The source is compiled once and reused by every case. Each case runs in a new process.
 - A case passes when the program exits successfully before its timeout and the normalized
@@ -43,6 +44,10 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 - A subtask passes only when **all** of its cases pass (the AND of the cases).
 - `passed` is the AND of every subtask.
 - An empty `subtasks` list, or a subtask without `cases`, is rejected with an error.
+
+When no timeout is supplied, the worker scales its `SUBMIT_DEFAULT_TIMEOUT_MS` base
+(2000 ms by default): C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python 2×, Groovy 3× and
+Kotlin 4×.
 
 ## Response
 

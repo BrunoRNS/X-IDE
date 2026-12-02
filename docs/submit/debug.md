@@ -4,6 +4,10 @@
 protected: connect to `/ws/socket`, call `/auth/login`, then start the session on the same
 student session. Python, JavaScript, Go and Java are debuggable.
 
+If `timeoutMs` is omitted, the default session budget is 120 seconds for Java and 60
+seconds for Go, JavaScript and Python. `SUBMIT_DEBUG_TIMEOUT_MS` caps the language default
+and any timeout supplied by the server.
+
 ## `/debug` request
 
 ```json
