@@ -176,7 +176,7 @@ LANGUAGES: dict[str, dict] = {
             "println c\n"
         ),
         "n_linear": 500_000,
-        "n_quadratic": 2_500,
+        "n_quadratic": 4_000,
     },
     "csharp": {
         "file": "main.cs",
