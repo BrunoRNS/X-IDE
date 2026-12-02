@@ -1,0 +1,55 @@
+# Standalone submit worker: connects outbound to an existing X-IDE server.
+# Run it on any host that can reach the server's WSS port; nothing is published here.
+services:
+  submit:
+    image: ${XIDE_SUBMIT_IMAGE:-luisotavio13/xide-submit:latest}
+    restart: unless-stopped
+    environment:
+      # all (default), or a comma-separated subset of test,debug,submit.
+      # The image must contain the matching feature classes.
+      SUBMIT_ROLES: ${SUBMIT_ROLES:-all}
+      # The actual connection target and the single allowed address must agree.
+      SUBMIT_SERVER_URL: ${SUBMIT_SERVER_URL:?Set SUBMIT_SERVER_URL to wss://HOST:8443/ws/submit}
+      SUBMIT_SERVER_IP: ${SUBMIT_SERVER_IP:?Set SUBMIT_SERVER_IP to the server host or IP}
+      SUBMIT_SERVER_PORT: ${SUBMIT_SERVER_PORT:-8443}
+      # Required by the server handshake; use the same value as the server.
+      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
+      SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
+      # Standalone deployments have no shared certificate volume: pin by fingerprint.
+      SUBMIT_TLS_FINGERPRINT: ${SUBMIT_TLS_FINGERPRINT:?Set the server certificate SHA-256 fingerprint}
+      SUBMIT_TLS_CERT: ${SUBMIT_TLS_CERT:-/etc/nginx/certs/server.crt}
+      SUBMIT_WORKSPACE: /var/lib/xide/submit
+      SUBMIT_NSJAIL_PATH: ${SUBMIT_NSJAIL_PATH:-/usr/sbin/nsjail}
+      SUBMIT_SANDBOX_UID: ${SUBMIT_SANDBOX_UID:-65534}
+      SUBMIT_SANDBOX_GID: ${SUBMIT_SANDBOX_GID:-65534}
+      SUBMIT_QUEUE_CAPACITY: ${SUBMIT_QUEUE_CAPACITY:-64}
+      SUBMIT_MEMORY_MB: ${SUBMIT_MEMORY_MB:-256}
+      SUBMIT_DEFAULT_TIMEOUT_MS: ${SUBMIT_DEFAULT_TIMEOUT_MS:-5000}
+      SUBMIT_MAX_TIMEOUT_MS: ${SUBMIT_MAX_TIMEOUT_MS:-60000}
+      SUBMIT_COMPILE_TIMEOUT_MS: ${SUBMIT_COMPILE_TIMEOUT_MS:-30000}
+      SUBMIT_DEBUG_TIMEOUT_MS: ${SUBMIT_DEBUG_TIMEOUT_MS:-120000}
+      SUBMIT_MAX_OUTPUT_BYTES: ${SUBMIT_MAX_OUTPUT_BYTES:-1048576}
+      SUBMIT_REQUIRE_NSJAIL: ${SUBMIT_REQUIRE_NSJAIL:-true}
+      SUBMIT_DEBUG_ENABLED: ${SUBMIT_DEBUG_ENABLED:-true}
+      SUBMIT_RECONNECT_DELAY_MS: ${SUBMIT_RECONNECT_DELAY_MS:-5000}
+      SUBMIT_VALIDATE_TOOLCHAINS: ${SUBMIT_VALIDATE_TOOLCHAINS:-true}
+      SUBMIT_FIREWALL_ENABLED: ${SUBMIT_FIREWALL_ENABLED:-true}
+      SUBMIT_DNS_IP: ${SUBMIT_DNS_IP:-127.0.0.11}
+      SUBMIT_DNS_PORT: ${SUBMIT_DNS_PORT:-53}
+    volumes:
+      - submit_workspace:/var/lib/xide/submit
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    healthcheck:
+      test: ["CMD", "java", "-jar", "/opt/xide/submit-all.jar", "--check-toolchains"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  submit_workspace:

@@ -107,19 +107,20 @@ public final class About extends JPanel implements Scrollable {
 
 	private JPanel helloWordInLinguages() {
 		JPanel hellowords = responsiveGrid();
-		addLinguage(hellowords, "Python", CodeExamples.PYTHON, TypeFile.PYTHON);
-		addLinguage(hellowords, "Java", CodeExamples.JAVA, TypeFile.JAVA);
-		addLinguage(hellowords, "Kotlin", CodeExamples.KOTLIN, TypeFile.KOTLIN);
-		addLinguage(hellowords, "Groovy", CodeExamples.GROOVY, TypeFile.GROOVY);
-		addLinguage(hellowords, "C", CodeExamples.C, TypeFile.C);
-		addLinguage(hellowords, "C++", CodeExamples.CPP, TypeFile.CPP);
-		addLinguage(hellowords, "C#", CodeExamples.CSHARP, TypeFile.CSHARP);
-		addLinguage(hellowords, "Go", CodeExamples.GO, TypeFile.GO);
-		addLinguage(hellowords, "Rust", CodeExamples.RUST, TypeFile.RUST);
+		addLanguage(hellowords, "Python", CodeExamples.PYTHON, TypeFile.PYTHON);
+		addLanguage(hellowords, "Java", CodeExamples.JAVA, TypeFile.JAVA);
+		addLanguage(hellowords, "Kotlin", CodeExamples.KOTLIN, TypeFile.KOTLIN);
+		addLanguage(hellowords, "Groovy", CodeExamples.GROOVY, TypeFile.GROOVY);
+		addLanguage(hellowords, "C", CodeExamples.C, TypeFile.C);
+		addLanguage(hellowords, "C++", CodeExamples.CPP, TypeFile.CPP);
+		addLanguage(hellowords, "C#", CodeExamples.CSHARP, TypeFile.CSHARP);
+		addLanguage(hellowords, "Go", CodeExamples.GO, TypeFile.GO);
+		addLanguage(hellowords, "Rust", CodeExamples.RUST, TypeFile.RUST);
+		addLanguage(hellowords, "JavaScript", CodeExamples.JAVASCRIPT, TypeFile.JAVASCRIPT);
 		return hellowords;
 	}
 
-	private void addLinguage(JPanel parent, String name, String code, TypeFile typeFile) {
+	private void addLanguage(JPanel parent, String name, String code, TypeFile typeFile) {
 		JPanel container = new JPanel(new BorderLayout(0, 5));
 		container.setBackground(Color.WHITE);
 		container.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(226, 231, 238)),
