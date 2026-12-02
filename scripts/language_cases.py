@@ -198,7 +198,7 @@ LANGUAGES: dict[str, dict] = {
             "if(((i*31+j*17)&1)==0)c++;Console.WriteLine(c);}}\n"
         ),
         "n_linear": 2_000_000,
-        "n_quadratic": 8_000,
+        "n_quadratic": 12_000,
     },
     "javascript": {
         "file": "main.js",
