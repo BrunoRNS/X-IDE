@@ -83,3 +83,17 @@ jobs:
             --build-arg WORKER_ROLE=all \
             -f infra/Dockerfile.submit \
             -t xide-worker:all .
+
+      - name: Run each detected worker role through the language matrix
+        env:
+          WORKER_FEATURES: ${{ steps.roles.outputs.features }}
+        run: |
+          for role in $WORKER_FEATURES; do
+            echo "Testing xide-worker:${role}"
+            docker run --rm --network host \
+              -v "$GITHUB_WORKSPACE:/workspace" \
+              -w /workspace \
+              --entrypoint /bin/bash \
+              "xide-worker:${role}" \
+              -c 'apt-get update -qq && apt-get install -y -qq python3-websockets && python3 scripts/worker_selftest.py --roles "$SUBMIT_ROLES"'
+          done
