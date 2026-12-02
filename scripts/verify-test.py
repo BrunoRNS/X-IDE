@@ -2,13 +2,9 @@
 """Verify the isolated worker's ``/test`` route through the main server.
 
 The stack must be running with a worker whose roles include ``test``. The
-script logs in as a student and verifies only ``/test``:
-
-* Python and C++ programs produce their expected output;
-* a program that exceeds its time limit reports ``timeout`` with ``time`` null;
-* invalid C++ reports ``compileError`` with ``time`` null;
-* sandbox isolation blocks external network, writes outside the workspace,
-  the process limit and the file size limit.
+script logs in as a student and checks expected outputs for every supported
+language, compile errors, timeouts, user-CPU timing for O(n)/O(n^2) programs,
+and core sandbox limits.
 
 Usage:
   python3 scripts/verify-test.py
@@ -24,6 +20,7 @@ Environment:
 from __future__ import annotations
 
 import worker_client as client
+import language_cases as cases
 
 
 async def verify() -> None:
@@ -31,38 +28,14 @@ async def verify() -> None:
         await client.login(ws)
         print("ok   login")
 
-        result = await client.request(
-            ws,
-            "/test",
-            {
-                "language": "python3",
-                "fileName": "main.py",
-                "code": "a, b = map(int, input().split())\nprint(a + b)\n",
-                "input": "1 2\n",
-                "timeoutMs": 2000,
-                "memoryMb": 128,
-            },
-        )
-        client.check(result.get("output") == "3\n", f"python output: {result}")
-        client.check(result.get("timeout") is False, f"python timeout flag: {result}")
-        client.check(isinstance(result.get("time"), (int, float)), f"python time: {result}")
-        print("ok   /test python")
-
-        result = await client.request(
-            ws,
-            "/test",
-            {
-                "language": "cpp",
-                "fileName": "main.cpp",
-                "code": "#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<a+b<<'\\n';}\n",
-                "input": "20 22\n",
-                "timeoutMs": 2000,
-                "memoryMb": 512,
-            },
-        )
-        client.check(result.get("output") == "42\n", f"cpp output: {result}")
-        client.check(result.get("timeout") is False, f"cpp timeout flag: {result}")
-        print("ok   /test cpp")
+        for language in cases.LANGUAGES:
+            payload, expected = cases.sum_case(language, 20, 22)
+            result = await client.request(ws, "/test", payload)
+            client.check(result.get("output", "").strip() == expected.strip(),
+                         f"{language} output: {result}")
+            client.check(result.get("timeout") is False, f"{language} timeout flag: {result}")
+            client.check(type(result.get("time")) in (int, float), f"{language} time: {result}")
+            print(f"ok   /test {language} expected output")
 
         result = await client.request(
             ws,
@@ -80,21 +53,52 @@ async def verify() -> None:
         client.check(result.get("time") is None, f"time must be null on timeout: {result}")
         print("ok   /test timeout")
 
-        result = await client.request(
+        for language, code in cases.COMPILE_ERRORS.items():
+            result = await client.request(
+                ws, "/test", cases.test_payload(language, code, "", 30_000)
+            )
+            client.check(result.get("compileError") is True,
+                         f"{language} compile error not reported: {result}")
+            client.check(result.get("time") is None,
+                         f"{language} compile error time must be null: {result}")
+            print(f"ok   /test {language} compile error")
+
+        sleep_result = await client.request(
             ws,
             "/test",
             {
-                "language": "cpp",
-                "fileName": "main.cpp",
-                "code": "int main() { this is not cpp }\n",
+                "language": "python3",
+                "fileName": "main.py",
+                "code": "import time\ntime.sleep(2)\nprint('awake')\n",
                 "input": "",
-                "timeoutMs": 2000,
-                "memoryMb": 512,
+                "timeoutMs": 5000,
+                "memoryMb": 128,
             },
         )
-        client.check(result.get("compileError") is True, f"compile error not reported: {result}")
-        client.check(result.get("time") is None, f"time must be null on compile error: {result}")
-        print("ok   /test compile error")
+        client.check(sleep_result.get("output") == "awake\n", f"sleep output: {sleep_result}")
+        client.check(sleep_result.get("timeout") is False, f"sleep timeout flag: {sleep_result}")
+        sleep_time = sleep_result.get("time")
+        client.check(type(sleep_time) in (int, float), f"sleep CPU time: {sleep_result}")
+        client.check(sleep_time < 0.5, f"sleep should report user CPU time: {sleep_result}")
+        print(f"ok   /test user CPU time excludes sleep ({sleep_time}s)")
+
+        for language in cases.LANGUAGES:
+            linear_payload, linear_expected, _ = cases.timing_case(language, quadratic=False)
+            quadratic_payload, quadratic_expected, _ = cases.timing_case(language, quadratic=True)
+            linear = await client.request(ws, "/test", linear_payload)
+            quadratic = await client.request(ws, "/test", quadratic_payload)
+            client.check(linear.get("output", "").strip() == linear_expected.strip(),
+                         f"{language} O(n) output: {linear}")
+            client.check(quadratic.get("output", "").strip() == quadratic_expected.strip(),
+                         f"{language} O(n^2) output: {quadratic}")
+            client.check(linear.get("timeout") is False and quadratic.get("timeout") is False,
+                         f"{language} timing timeout: {linear} / {quadratic}")
+            linear_time, quadratic_time = linear.get("time"), quadratic.get("time")
+            client.check(type(linear_time) in (int, float) and type(quadratic_time) in (int, float),
+                         f"{language} timing must be numeric: {linear} / {quadratic}")
+            client.check(quadratic_time > linear_time * 3,
+                         f"{language} O(n^2) should take longer: {linear} / {quadratic}")
+            print(f"ok   /test {language} O(n)={linear_time:.3f}s O(n^2)={quadratic_time:.3f}s")
 
         security_cases = {
             "network": (
