@@ -42,7 +42,8 @@ public final class SubmitRunner {
 	public SubmitResult run(SubmitRequest request) throws InterruptedException {
 		validate(request);
 		Language language = Language.resolve(request.language(), request.fileName());
-		long defaultTimeout = TimeLimit.resolve(request.timeoutMs(), config.defaultTimeoutMs(), config.maxTimeoutMs())
+		long languageDefaultTimeout = language.defaultExecutionTimeoutMs(config.defaultTimeoutMs());
+		long defaultTimeout = TimeLimit.resolve(request.timeoutMs(), languageDefaultTimeout, config.maxTimeoutMs())
 			.millis();
 		long compileTimeout = TimeLimit.resolve(null, config.compileTimeoutMs(), config.maxTimeoutMs()).millis();
 		int defaultMemory = request.memoryOrDefault(config.memoryMb());
