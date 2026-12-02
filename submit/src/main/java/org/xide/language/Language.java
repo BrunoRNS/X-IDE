@@ -18,7 +18,7 @@ import java.util.Optional;
  */
 public enum Language {
 
-	JAVA("java", ".java", "Java", "java"), KOTLIN("kotlin", ".kt", "Kotlin", "java"),
+	JAVA("java", ".java", "Java", "java"), KOTLIN("kotlin", ".kts", "Kotlin", "java"),
 	GROOVY("groovy", ".groovy", "Groovy", "java"), JAVASCRIPT("javascript", ".js", "JavaScript", "node"),
 	PYTHON("python3", ".py", "Python 3", "python3"), C("c", ".c", "C", "gcc"), CPP("cpp", ".cpp", "C++", "g++"),
 	CSHARP("csharp", ".cs", "C#", "mcs"), GO("go", ".go", "Go", "go"), RUST("rust", ".rs", "Rust", "rustc");
