@@ -325,6 +325,8 @@ async def collect_events(server: FakeServer, request_id: str, queue: asyncio.Que
         if event.get("terminal"):
             return events
         if event.get("state") == "stopped":
+            # Give the adapter time to finish stopping before it receives resume.
+            await asyncio.sleep(0.5)
             await server.request("/debug/control", {"requestId": request_id, "action": "resume"}, timeout=30)
     raise Failure(f"/debug {request_id} did not terminate")
 
