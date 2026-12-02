@@ -50,6 +50,24 @@ async def verify() -> None:
             print(f"ok   /submit {language} subtask aggregation")
 
         for language in cases.LANGUAGES:
+            io_payload, expected = cases.io_case(language)
+            submission = cases.submit_payload(language, [{
+                "cases": [{
+                    "input": io_payload["input"],
+                    "expectedOutput": expected,
+                }],
+            }])
+            submission["code"] = io_payload["code"]
+            result = await client.request(ws, "/submit", submission)
+            client.check(result.get("subtasks") == [True],
+                         f"{language} input/print subtask: {result}")
+            client.check(result.get("passed") is True,
+                         f"{language} input/print passed: {result}")
+            client.check("time" not in result,
+                         f"{language} input/print response must not include time: {result}")
+            print(f"ok   /submit {language} input/print")
+
+        for language in cases.LANGUAGES:
             for quadratic in (False, True):
                 payload, expected, _ = cases.timing_case(language, quadratic)
                 submission = cases.submit_payload(language, [{

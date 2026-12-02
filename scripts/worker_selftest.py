@@ -234,6 +234,21 @@ async def run_submit_suite(server: FakeServer) -> None:
     print(f"ok   /submit expected output for {len(cases.LANGUAGES)} languages")
 
     for language in cases.LANGUAGES:
+        io_payload, expected = cases.io_case(language)
+        submission = cases.submit_payload(language, [{
+            "cases": [{
+                "input": io_payload["input"],
+                "expectedOutput": expected,
+            }],
+        }])
+        submission["code"] = io_payload["code"]
+        result = await server.request("/submit", submission)
+        check(result.get("subtasks") == [True], f"/submit {language} input/print: {result}")
+        check(result.get("passed") is True, f"/submit {language} input/print passed: {result}")
+        check("time" not in result, f"/submit {language} input/print time: {result}")
+    print(f"ok   /submit input/print for {len(cases.LANGUAGES)} languages")
+
+    for language in cases.LANGUAGES:
         linear_payload, linear_expected, _ = cases.timing_case(language, quadratic=False)
         quadratic_payload, quadratic_expected, _ = cases.timing_case(language, quadratic=True)
         linear = cases.submit_payload(language, [
