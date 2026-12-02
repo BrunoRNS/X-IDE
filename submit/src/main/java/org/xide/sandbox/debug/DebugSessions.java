@@ -99,7 +99,7 @@ public final class DebugSessions {
 				handle.session().close();
 			}
 			catch (RuntimeException ignored) {
-				// The adapter may already be stopping.
+				continue;
 			}
 		}
 		sessions.clear();

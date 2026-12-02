@@ -17,7 +17,6 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -92,6 +91,30 @@ public final class DebugSandbox {
 	 * @throws InterruptedException when the worker is interrupted
 	 */
 	public void run(DebugRequest request, Consumer<DebugEvent> sink) throws InterruptedException {
+		RunState state = open(request, sink);
+		if (state == null) {
+			return;
+		}
+		try {
+			start(state, request);
+			state.terminated.await();
+		}
+		catch (IOException error) {
+			state.events.accept(
+					DebugEvent.error(state.requestId, "Unable to prepare the debug workspace: " + error.getMessage()));
+		}
+		finally {
+			finish(state);
+		}
+	}
+
+	/**
+	 * Validates the request and creates the state owned by one run.
+	 * @param request debug request
+	 * @param sink event consumer
+	 * @return the run state, or {@code null} after a terminal error was emitted
+	 */
+	private RunState open(DebugRequest request, Consumer<DebugEvent> sink) {
 		String requestId = request.requestId() == null ? UUID.randomUUID().toString() : request.requestId();
 		AtomicBoolean terminalSent = new AtomicBoolean();
 		CountDownLatch terminated = new CountDownLatch(1);
@@ -106,10 +129,9 @@ public final class DebugSandbox {
 				sink.accept(event);
 			}
 		};
-
 		if (!config.debugEnabled()) {
 			events.accept(DebugEvent.error(requestId, "Debug sessions are disabled"));
-			return;
+			return null;
 		}
 		Language language;
 		try {
@@ -117,105 +139,144 @@ public final class DebugSandbox {
 		}
 		catch (RuntimeException error) {
 			events.accept(DebugEvent.error(requestId, error.getMessage()));
-			return;
+			return null;
 		}
 		if (!language.debuggable()) {
 			events.accept(DebugEvent.error(requestId,
 					"Debugging is not supported for " + language.displayName() + " by SIMPLE-IDE 1.1.0"));
-			return;
+			return null;
 		}
-
-		Path workspace = null;
-		AutoCloseable outputListener = null;
-		DapSession session = null;
-		RunClock clock = new RunClock();
-		AtomicBoolean timedOut = new AtomicBoolean();
 		long timeout = Math.min(request.timeoutOrDefault(config.debugTimeoutMs()), config.debugTimeoutMs());
-		long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeout);
 		long startupLimit = language == Language.JAVA ? JAVA_STARTUP_TIMEOUT_MS : STARTUP_TIMEOUT_MS;
-		long startupTimeout = Math.min(timeout, startupLimit);
 		ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "xide-debug-timeout");
 			thread.setDaemon(true);
 			return thread;
 		});
-		ScheduledFuture<?> watchTask = null;
-		try {
-			workspace = config.workspaceRoot().resolve("debug-" + UUID.randomUUID());
-			SandboxPermissions.prepareWorkspace(workspace);
-			Path source = workspace.resolve(language.safeFileName(request.fileName()));
-			Files.writeString(source, request.code() == null ? "" : request.code(), StandardCharsets.UTF_8);
-			SandboxPermissions.makeReadable(source);
+		return new RunState(requestId, events, terminated, language, timeout, Math.min(timeout, startupLimit),
+				watchdog);
+	}
 
-			outputListener = Output.getInstance().addListener(line -> {
-				if (!isMarker(line.text())) {
-					events.accept(DebugEvent.output(requestId, line.text()));
-				}
-			});
-
-			DapSession.Listener listener = new DapSession.Listener() {
-				@Override
-				public void onStopped(int threadId, String reason) {
-					clock.stop();
-					events.accept(DebugEvent.stopped(requestId, threadId, reason));
-				}
-
-				@Override
-				public void onContinued() {
-					clock.start();
-					events.accept(DebugEvent.continued(requestId));
-				}
-
-				@Override
-				public void onTerminated() {
-					clock.finish();
-					terminated.countDown();
-					events.accept(DebugEvent.terminated(requestId));
-				}
-			};
-
-			clock.start();
-			session = awaitStart(language, source, request.breakpoints(), listener, startupTimeout, events, requestId);
-			if (session == null) {
-				return;
-			}
-			DebugSessions.getInstance().register(requestId, session, source);
-			events.accept(DebugEvent.started(requestId));
-			prepareInput(session, request.input(), events, requestId);
-			DapSession watched = session;
-			watchTask = watchdog.scheduleAtFixedRate(() -> {
-				if (!clock.finished() && clock.runningNanos() >= timeoutNanos && timedOut.compareAndSet(false, true)) {
-					events.accept(DebugEvent.timeout(requestId));
-					try {
-						watched.close();
-					}
-					catch (RuntimeException ignored) {
-						// The adapter may already be stopping.
-					}
-					terminated.countDown();
-				}
-			}, 0, 50, TimeUnit.MILLISECONDS);
-			terminated.await();
+	/**
+	 * Prepares the workspace and starts the adapter for one run.
+	 * @param state run state
+	 * @param request debug request
+	 * @throws IOException when the workspace cannot be prepared
+	 * @throws InterruptedException when the worker is interrupted
+	 */
+	private void start(RunState state, DebugRequest request) throws IOException, InterruptedException {
+		openWorkspace(state, request);
+		state.outputListener = attachOutput(state);
+		DapSession.Listener listener = createListener(state);
+		state.clock.start();
+		state.session = awaitStart(state.language, state.source, request.breakpoints(), listener, state.startupTimeout,
+				state.events, state.requestId);
+		if (state.session == null) {
+			return;
 		}
-		catch (IOException error) {
-			events.accept(DebugEvent.error(requestId, "Unable to prepare the debug workspace: " + error.getMessage()));
+		DebugSessions.getInstance().register(state.requestId, state.session, state.source);
+		state.events.accept(DebugEvent.started(state.requestId));
+		prepareInput(state.session, request.input(), state.events, state.requestId);
+		scheduleWatchdog(state);
+	}
+
+	/**
+	 * Creates the private workspace and writes the source file.
+	 * @param state run state
+	 * @param request debug request
+	 * @throws IOException when the workspace cannot be created
+	 */
+	private void openWorkspace(RunState state, DebugRequest request) throws IOException {
+		state.workspace = config.workspaceRoot().resolve("debug-" + UUID.randomUUID());
+		SandboxPermissions.prepareWorkspace(state.workspace);
+		state.source = state.workspace.resolve(state.language.safeFileName(request.fileName()));
+		Files.writeString(state.source, request.code() == null ? "" : request.code(), StandardCharsets.UTF_8);
+		SandboxPermissions.makeReadable(state.source);
+	}
+
+	/**
+	 * Subscribes to the SIMPLE-IDE output stream.
+	 * @param state run state
+	 * @return the listener that must be closed after the run
+	 */
+	private AutoCloseable attachOutput(RunState state) {
+		return Output.getInstance().addListener(line -> {
+			if (!isMarker(line.text())) {
+				state.events.accept(DebugEvent.output(state.requestId, line.text()));
+			}
+		});
+	}
+
+	/**
+	 * Creates the adapter listener that updates the run clock and forwards events.
+	 * @param state run state
+	 * @return the adapter listener
+	 */
+	private DapSession.Listener createListener(RunState state) {
+		return new DapSession.Listener() {
+
+			@Override
+			public void onStopped(int threadId, String reason) {
+				state.clock.stop();
+				state.events.accept(DebugEvent.stopped(state.requestId, threadId, reason));
+			}
+
+			@Override
+			public void onContinued() {
+				state.clock.start();
+				state.events.accept(DebugEvent.continued(state.requestId));
+			}
+
+			@Override
+			public void onTerminated() {
+				state.clock.finish();
+				state.terminated.countDown();
+				state.events.accept(DebugEvent.terminated(state.requestId));
+			}
+
+		};
+	}
+
+	/**
+	 * Starts the watchdog that enforces the execution budget.
+	 * @param state run state
+	 */
+	private void scheduleWatchdog(RunState state) {
+		DapSession watched = state.session;
+		state.watchTask = state.watchdog.scheduleAtFixedRate(() -> {
+			if (!state.clock.finished() && state.clock.runningNanos() >= state.timeoutNanos
+					&& state.timedOut.compareAndSet(false, true)) {
+				state.events.accept(DebugEvent.timeout(state.requestId));
+				try {
+					watched.close();
+				}
+				catch (RuntimeException ignored) {
+					return;
+				}
+				state.terminated.countDown();
+			}
+		}, 0, 50, TimeUnit.MILLISECONDS);
+	}
+
+	/**
+	 * Releases every resource owned by one run.
+	 * @param state run state
+	 */
+	private void finish(RunState state) {
+		state.clock.finish();
+		if (state.watchTask != null) {
+			state.watchTask.cancel(false);
 		}
-		finally {
-			clock.finish();
-			if (watchTask != null) {
-				watchTask.cancel(false);
-			}
-			watchdog.shutdownNow();
-			DebugSessions.getInstance().unregister(requestId);
-			closeQuietly(outputListener);
-			if (session != null) {
-				session.close();
-			}
-			if (language == Language.JAVA && workspace != null) {
-				disconnectLanguageServer(workspace);
-			}
-			SandboxPermissions.deleteRecursively(workspace);
+		state.watchdog.shutdownNow();
+		DebugSessions.getInstance().unregister(state.requestId);
+		closeQuietly(state.outputListener);
+		if (state.session != null) {
+			state.session.close();
 		}
+		if (state.language == Language.JAVA && state.workspace != null) {
+			disconnectLanguageServer(state.workspace);
+		}
+		SandboxPermissions.deleteRecursively(state.workspace);
 	}
 
 	/**
@@ -227,6 +288,15 @@ public final class DebugSandbox {
 	 * helper thread and the session emits a terminal {@code error} event when the startup
 	 * budget is exhausted. If the adapter finishes starting later, the orphaned session
 	 * is closed.
+	 * @param language requested language
+	 * @param source source file
+	 * @param breakpoints requested breakpoints
+	 * @param listener adapter listener
+	 * @param startupTimeout startup budget in milliseconds
+	 * @param events event consumer
+	 * @param requestId session id
+	 * @return the started session, or {@code null} after a terminal error was emitted
+	 * @throws InterruptedException when the worker is interrupted
 	 */
 	private DapSession awaitStart(Language language, Path source, List<Integer> breakpoints,
 			DapSession.Listener listener, long startupTimeout, Consumer<DebugEvent> events, String requestId)
@@ -247,18 +317,7 @@ public final class DebugSandbox {
 		});
 		boolean finished = done.await(startupTimeout, TimeUnit.MILLISECONDS);
 		if (!finished) {
-			Thread cleanup = new Thread(() -> {
-				try {
-					done.await();
-				}
-				catch (InterruptedException error) {
-					Thread.currentThread().interrupt();
-					return;
-				}
-				closeQuietly(opened.get());
-			}, "xide-debug-start-cleanup");
-			cleanup.setDaemon(true);
-			cleanup.start();
+			startCleanup(done, opened);
 			events.accept(DebugEvent.error(requestId,
 					"The debug adapter did not start the program within "
 							+ Math.max(1, TimeUnit.MILLISECONDS.toSeconds(startupTimeout))
@@ -279,6 +338,35 @@ public final class DebugSandbox {
 		return session;
 	}
 
+	/**
+	 * Closes a session that finished starting after the startup budget expired.
+	 * @param done startup latch
+	 * @param opened opened session holder
+	 */
+	private static void startCleanup(CountDownLatch done, AtomicReference<DapSession> opened) {
+		Thread cleanup = new Thread(() -> {
+			try {
+				done.await();
+			}
+			catch (InterruptedException error) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+			closeQuietly(opened.get());
+		}, "xide-debug-start-cleanup");
+		cleanup.setDaemon(true);
+		cleanup.start();
+	}
+
+	/**
+	 * Starts the standalone adapter or the JDT language server.
+	 * @param language requested language
+	 * @param source source file
+	 * @param breakpoints requested breakpoints
+	 * @param listener adapter listener
+	 * @return the started session
+	 * @throws DapManager.DapUnavailableException when the adapter cannot start
+	 */
 	private DapSession start(Language language, Path source, List<Integer> breakpoints, DapSession.Listener listener)
 			throws DapManager.DapUnavailableException {
 		if (language != Language.JAVA) {
@@ -298,9 +386,16 @@ public final class DebugSandbox {
 		}
 	}
 
+	/**
+	 * Sends the complete input to the debuggee and closes its standard input.
+	 * @param session debug session
+	 * @param input complete input
+	 * @param events event consumer
+	 * @param requestId session id
+	 */
 	private void prepareInput(DapSession session, String input, Consumer<DebugEvent> events, String requestId) {
 		String payload = input == null ? "" : input;
-		boolean replaced = replaceInput(session, new IdleInput());
+		boolean replaced = replaceInput(session, new DebugIdleInput());
 		Thread thread = new Thread(() -> {
 			Process debuggee = awaitDebuggee(session);
 			if (debuggee == null) {
@@ -321,6 +416,14 @@ public final class DebugSandbox {
 		thread.start();
 	}
 
+	/**
+	 * Restores the shared input and reports that EOF cannot be delivered.
+	 * @param session debug session
+	 * @param payload complete input
+	 * @param replaced whether the idle input was installed
+	 * @param events event consumer
+	 * @param requestId session id
+	 */
 	private static void fallbackInput(DapSession session, String payload, boolean replaced, Consumer<DebugEvent> events,
 			String requestId) {
 		if (replaced) {
@@ -333,6 +436,12 @@ public final class DebugSandbox {
 				"The debug adapter does not expose the debuggee process; stdin EOF cannot be delivered"));
 	}
 
+	/**
+	 * Replaces the input handler of a SIMPLE-IDE debug session.
+	 * @param session debug session
+	 * @param input replacement input
+	 * @return {@code true} when the field was replaced
+	 */
 	private static boolean replaceInput(DapSession session, Input input) {
 		try {
 			Field field = DapSession.class.getDeclaredField("input");
@@ -345,6 +454,11 @@ public final class DebugSandbox {
 		}
 	}
 
+	/**
+	 * Waits for the adapter to expose the debuggee process.
+	 * @param session debug session
+	 * @return the live debuggee, or {@code null} when it is not exposed
+	 */
 	private static Process awaitDebuggee(DapSession session) {
 		long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(INPUT_TIMEOUT_MS);
 		while (System.nanoTime() < deadline) {
@@ -364,6 +478,11 @@ public final class DebugSandbox {
 		return null;
 	}
 
+	/**
+	 * Reads the debuggee process from a SIMPLE-IDE debug session.
+	 * @param session debug session
+	 * @return the process, or {@code null} when it is not exposed
+	 */
 	private static Process readDebuggee(DapSession session) {
 		try {
 			Field field = DapSession.class.getDeclaredField("debuggee");
@@ -375,19 +494,32 @@ public final class DebugSandbox {
 		}
 	}
 
+	/**
+	 * Reports whether an output line is a SIMPLE-IDE marker instead of program output.
+	 * @param text output line
+	 * @return {@code true} for a marker
+	 */
 	private static boolean isMarker(String text) {
 		return Output.WAITING_FOR_STDIN.equals(text) || Output.INITIALIZED.equals(text) || Output.FINISHED.equals(text);
 	}
 
+	/**
+	 * Disconnects the shared JDT language server that owns a Java session.
+	 * @param source source file
+	 */
 	private static void disconnectLanguageServer(Path source) {
 		try {
 			LanguageServers.disconnect(source);
 		}
 		catch (RuntimeException ignored) {
-			// The shared language server may already be stopping.
+			return;
 		}
 	}
 
+	/**
+	 * Closes a resource without propagating failures.
+	 * @param closeable resource to close, may be {@code null}
+	 */
 	private static void closeQuietly(AutoCloseable closeable) {
 		if (closeable == null) {
 			return;
@@ -396,66 +528,55 @@ public final class DebugSandbox {
 			closeable.close();
 		}
 		catch (Exception ignored) {
-			// The listener is best effort.
+			return;
 		}
 	}
 
 	/**
-	 * Accumulates execution time only while the debuggee is running, so waiting at a
-	 * breakpoint never consumes the session budget.
+	 * State owned by one debug run.
 	 *
 	 * @since v1.1.0
 	 * @author BrunoRNS
 	 */
-	private static final class RunClock {
+	private static final class RunState {
 
-		private final AtomicLong accumulatedNanos = new AtomicLong();
+		private final String requestId;
 
-		private final AtomicLong runningSince = new AtomicLong();
+		private final Consumer<DebugEvent> events;
 
-		private final AtomicBoolean finished = new AtomicBoolean();
+		private final CountDownLatch terminated;
 
-		void start() {
-			runningSince.compareAndSet(0, System.nanoTime());
-		}
+		private final Language language;
 
-		void stop() {
-			long since = runningSince.getAndSet(0);
-			if (since != 0) {
-				accumulatedNanos.addAndGet(System.nanoTime() - since);
-			}
-		}
+		private final long timeoutNanos;
 
-		long runningNanos() {
-			long since = runningSince.get();
-			return accumulatedNanos.get() + (since == 0 ? 0 : System.nanoTime() - since);
-		}
+		private final long startupTimeout;
 
-		void finish() {
-			stop();
-			finished.set(true);
-		}
+		private final ScheduledExecutorService watchdog;
 
-		boolean finished() {
-			return finished.get();
-		}
+		private final DebugRunClock clock = new DebugRunClock();
 
-	}
+		private final AtomicBoolean timedOut = new AtomicBoolean();
 
-	/**
-	 * Input that never delivers a line, so SIMPLE-IDE's stdin forwarder does not compete
-	 * with the direct write used to deliver the complete input followed by EOF.
-	 *
-	 * @since v1.1.0
-	 * @author BrunoRNS
-	 */
-	private static final class IdleInput extends Input {
+		private Path workspace;
 
-		@Override
-		public String get(long waitSeconds) throws InterruptedException {
-			CountDownLatch idle = new CountDownLatch(1);
-			idle.await(Math.min(1_000, Math.max(1, waitSeconds) * 1_000), TimeUnit.MILLISECONDS);
-			return null;
+		private Path source;
+
+		private AutoCloseable outputListener;
+
+		private DapSession session;
+
+		private ScheduledFuture<?> watchTask;
+
+		private RunState(String requestId, Consumer<DebugEvent> events, CountDownLatch terminated, Language language,
+				long timeoutMs, long startupTimeout, ScheduledExecutorService watchdog) {
+			this.requestId = requestId;
+			this.events = events;
+			this.terminated = terminated;
+			this.language = language;
+			this.timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+			this.startupTimeout = startupTimeout;
+			this.watchdog = watchdog;
 		}
 
 	}

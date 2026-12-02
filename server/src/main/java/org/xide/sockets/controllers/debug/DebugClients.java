@@ -29,7 +29,7 @@ public final class DebugClients {
 	private static final Map<String, Session> SUBSCRIPTIONS = new ConcurrentHashMap<>();
 
 	static {
-		SubmitWorkers.registerPush("/debug/event", DebugClients::forward);
+		SubmitWorkers.registerPush("/debug/event", message -> forward(message));
 	}
 
 	private DebugClients() {
