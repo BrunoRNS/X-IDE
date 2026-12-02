@@ -15,9 +15,10 @@ Key rules:
   language-specific worker default, while server-supplied exercise and subtask limits take
   precedence;
 - `/test` and `/submit` apply minimum address-space limits when a requested `memoryMb` is
-  lower: 128 MB for JavaScript/Python, 512 MB for C/C++/C#/Rust, and 1024 MB for
-  Java/Kotlin/Groovy/Go. Go needs the larger virtual-address allowance to start its runtime
-  under `RLIMIT_AS`; it does not imply 1 GB of resident memory;
+  lower: 128 MB for Python, 512 MB for C/C++/C#/Rust, 1024 MB for Java/JavaScript/Groovy/Go,
+  and 2560 MB for Kotlin. These are virtual-address limits, not resident-memory reservations;
+  Node.js needs address space for V8's code range, while Kotlin's script compiler maps its
+  compiler JARs and needs the larger allowance under `RLIMIT_AS`;
 - every message on the wire is JSON (`SocketMessage` with `route`, `payload` and an optional
   `requestId`); the server generates the id and the worker echoes it, so concurrent calls
   on the same route cannot be confused;
