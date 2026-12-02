@@ -146,7 +146,7 @@ public final class DebugSandbox {
 					"Debugging is not supported for " + language.displayName() + " by SIMPLE-IDE 1.1.0"));
 			return null;
 		}
-		long timeout = Math.min(request.timeoutOrDefault(config.debugTimeoutMs()), config.debugTimeoutMs());
+		long timeout = Math.min(request.timeoutOrDefault(language.defaultDebugTimeoutMs()), config.debugTimeoutMs());
 		long startupLimit = language == Language.JAVA ? JAVA_STARTUP_TIMEOUT_MS : STARTUP_TIMEOUT_MS;
 		ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "xide-debug-timeout");
