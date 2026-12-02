@@ -218,7 +218,9 @@ public final class SandboxedProgram implements AutoCloseable {
 		environment.put("GOPATH", workspace.resolve("go").toString());
 		environment.put("GOMODCACHE", workspace.resolve("go").resolve("pkg").resolve("mod").toString());
 		environment.put("JAVA_TOOL_OPTIONS",
-				"-Xmx" + Math.max(128, memoryMb - 128) + "m -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
+				"-Xmx" + Math.max(128, memoryMb - 512)
+						+ "m -XX:CompressedClassSpaceSize=128m -XX:ReservedCodeCacheSize=64m"
+						+ " -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
 		String path = System.getenv("PATH");
 		if (path == null || path.isBlank()) {
 			path = "/usr/local/bin:/usr/bin:/bin";
