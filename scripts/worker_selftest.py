@@ -268,6 +268,7 @@ async def run_debug_suite(server: FakeServer, timeout: float) -> None:
         check(sample["expected"] in output, f"/debug {language} output: {output!r} ({events})")
         check(len(terminal) == 1 and terminal[0].get("state") == "terminated",
               f"/debug {language} terminal: {terminal}")
+        check("time" not in terminal[0], f"/debug {language} must not report total time: {terminal[0]}")
         print(f"ok   /debug {language} output and termination")
 
     request_id = str(uuid.uuid4())
@@ -311,6 +312,7 @@ async def run_debug_suite(server: FakeServer, timeout: float) -> None:
     terminal = [event for event in events if event.get("terminal")]
     check(len(terminal) == 1 and terminal[0].get("state") == "timeout", f"/debug timeout: {terminal}")
     check(terminal[0].get("message") == TIMEOUT_MESSAGE, f"/debug timeout message: {terminal[0]}")
+    check("time" not in terminal[0], f"/debug timeout must not report total time: {terminal[0]}")
     print("ok   /debug timeout message")
 
 
