@@ -329,16 +329,19 @@ make submit-status                 # combined worker status + toolchain check
 make worker-status WORKER_ROLE=test
 make test-submit                   # JUnit tests for every feature present
 make verify-worker                 # core login and status checks
-make verify-test                   # /test, timeout, compile error and sandbox checks
-make verify-submit                 # /submit subtask checks
-make verify-debug                  # /debug valid and invalid program checks
+make verify-test                   # all languages, errors, timeouts, CPU timing and sandbox checks
+make verify-submit                 # all languages, subtask aggregation and O(n)/O(n^2) cases
+make verify-debug                  # Java, Go, JavaScript and Python debug sessions
 make submit-verify                 # every verification check
 ```
 
 The verification scripts log in with `tester@xide.local` by default. Override
 `SUBMIT_CLIENT_URL`, `SUBMIT_CLIENT_EMAIL` and `SUBMIT_CLIENT_PASSWORD` to point them at
-another stack or student. The server accepts one worker connection at a time, so use the
-combined worker or one isolated role, not both.
+another stack or student. `/test` and `/submit` exercise all ten supported languages;
+`/debug` exercises only Java, Go, JavaScript and Python. The test scripts also check
+compile errors, timeouts, and O(n)/O(n^2) expected outputs; `/test` confirms that the
+reported duration is user CPU time, not wall time. The server accepts one worker connection
+at a time, so use the combined worker or one isolated role, not both.
 
 Inside the container the worker runs as root only to create namespaces; every executed
 program runs as UID/GID 65534 under `nsjail` (both outside and inside the user namespace,

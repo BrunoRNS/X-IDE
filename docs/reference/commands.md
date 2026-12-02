@@ -30,9 +30,9 @@ Complete reference for all Makefile commands.
 | `make test-server` | Runs the tests for `server` and its dependencies |
 | `make test-submit` | Runs the worker tests |
 | `make verify-worker` | Checks login and the core worker status route |
-| `make verify-test` | Runs the `/test` checks against a running stack |
-| `make verify-submit` | Runs the `/submit` checks against a running stack |
-| `make verify-debug` | Runs the `/debug` checks against a running stack |
+| `make verify-test` | Verifies all ten `/test` languages, errors, timeouts and user-CPU timing |
+| `make verify-submit` | Verifies all ten `/submit` languages and subtask aggregation |
+| `make verify-debug` | Verifies breakpoints and timeout for Java, Go, JavaScript and Python |
 | `make submit-verify` | Runs every worker verification script |
 | `make test-integration` | Runs socket integration tests; the socket service must be available |
 | `make test-all` | Runs the tests for all modules |

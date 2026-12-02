@@ -54,9 +54,9 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make test-server` | Runs the tests for `server` and its dependencies. |
 | `make test-submit` | Runs the worker tests. |
 | `make verify-worker` | Checks login and the core worker status route. |
-| `make verify-test` | Runs the `/test` checks (success, timeout, compile error, sandbox limits). |
-| `make verify-submit` | Runs the `/submit` subtask checks. |
-| `make verify-debug` | Runs the `/debug` valid and invalid program checks. |
+| `make verify-test` | Verifies all ten languages, compile errors, timeouts, CPU timing, and sandbox limits. |
+| `make verify-submit` | Verifies all ten languages, subtask aggregation, and O(n)/O(n^2) cases. |
+| `make verify-debug` | Verifies breakpoints, errors, and timeout for Java, Go, JavaScript, and Python. |
 | `make submit-verify` | Runs every worker verification script against a running stack. |
 | `make test-integration` | Runs socket integration tests; the socket service must be available. |
 | `make test-all` | Runs the tests for all modules. |
