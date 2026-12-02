@@ -21,6 +21,9 @@ The main server always generates the debug session id, overwrites any `requestId
 the student, and registers the session before forwarding the request to the worker. Only
 that student session receives the events and controls the session.
 
+The provided `input` is delivered once at session start and stdin is closed afterward
+(EOF). Terminal events contain no cumulative execution-time field.
+
 ## `/debug` acknowledgement
 
 The worker acknowledges immediately, so the student can keep listening on the same
