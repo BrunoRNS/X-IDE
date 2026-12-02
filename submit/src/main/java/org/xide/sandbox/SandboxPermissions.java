@@ -9,7 +9,9 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import io.simpleide.language.AbstractLanguage;
 import io.simpleide.language.compiler.AbstractCompilerLanguage;
@@ -65,12 +67,16 @@ public final class SandboxPermissions {
 		if (root == null || !Files.exists(root)) {
 			return;
 		}
-		try (var paths = Files.walk(root)) {
-			paths.forEach(
-					path -> setPermissions(path, Files.isDirectory(path) ? DIRECTORY_PERMISSIONS : FILE_PERMISSIONS));
+		try (Stream<Path> paths = Files.walk(root)) {
+			List<Path> entries = paths.toList();
+			for (Path path : entries) {
+				boolean directory = Files.isDirectory(path);
+				Set<PosixFilePermission> permissions = directory ? DIRECTORY_PERMISSIONS : FILE_PERMISSIONS;
+				setPermissions(path, permissions);
+			}
 		}
 		catch (IOException ignored) {
-			// Best effort: the container may run on a non-POSIX filesystem.
+			return;
 		}
 	}
 
@@ -84,12 +90,17 @@ public final class SandboxPermissions {
 		}
 	}
 
+	/**
+	 * Applies POSIX permissions when the filesystem supports them.
+	 * @param path file or directory
+	 * @param permissions permissions to apply
+	 */
 	private static void setPermissions(Path path, Set<PosixFilePermission> permissions) {
 		try {
 			Files.setPosixFilePermissions(path, permissions);
 		}
 		catch (UnsupportedOperationException | IOException ignored) {
-			// Non-POSIX filesystems and read-only files are handled by the caller.
+			return;
 		}
 	}
 
@@ -107,6 +118,11 @@ public final class SandboxPermissions {
 		}
 	}
 
+	/**
+	 * Reads the artifact directory from the SIMPLE-IDE compiler language.
+	 * @param language compiler language
+	 * @return the directory, or {@code null} when it is unavailable
+	 */
 	private static Path artifactDirectory(AbstractCompilerLanguage language) {
 		try {
 			Method method = AbstractCompilerLanguage.class.getDeclaredMethod("getArtifactDirectory");
@@ -118,6 +134,10 @@ public final class SandboxPermissions {
 		}
 	}
 
+	/**
+	 * Reads the embedded SIMPLE-IDE compiler JAR path.
+	 * @return the JAR path, or {@code null} when it is unavailable
+	 */
 	private static Path compilerJar() {
 		try {
 			Field field = AbstractBytecodeLanguage.class.getDeclaredField("COMPILER_JAR");
@@ -137,18 +157,27 @@ public final class SandboxPermissions {
 		if (root == null || !Files.exists(root)) {
 			return;
 		}
-		try (var paths = Files.walk(root)) {
-			paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-				try {
-					Files.deleteIfExists(path);
-				}
-				catch (IOException ignored) {
-					// A leftover file is removed when the container is recreated.
-				}
-			});
+		try (Stream<Path> paths = Files.walk(root)) {
+			List<Path> entries = paths.sorted(Comparator.reverseOrder()).toList();
+			for (Path path : entries) {
+				delete(path);
+			}
 		}
 		catch (IOException ignored) {
-			// Best effort cleanup.
+			return;
+		}
+	}
+
+	/**
+	 * Deletes one path without propagating filesystem errors.
+	 * @param path path to delete
+	 */
+	private static void delete(Path path) {
+		try {
+			Files.deleteIfExists(path);
+		}
+		catch (IOException ignored) {
+			return;
 		}
 	}
 

@@ -103,10 +103,8 @@ public final class SubmitConfig {
 			serverIp = hostOf(serverUrl);
 		}
 		return new SubmitConfig(serverUrl, env("SUBMIT_TLS_FINGERPRINT", null), serverIp,
-				env("SUBMIT_WORKER_TOKEN", null),
-				Path.of(env("SUBMIT_TLS_CERT", "/etc/nginx/certs/server.crt")).toAbsolutePath().normalize(),
-				Path.of(env("SUBMIT_WORKSPACE", "/var/lib/xide/submit")).toAbsolutePath().normalize(),
-				Path.of(env("SUBMIT_NSJAIL_PATH", "/usr/sbin/nsjail")).toAbsolutePath().normalize(),
+				env("SUBMIT_WORKER_TOKEN", null), pathEnv("SUBMIT_TLS_CERT", "/etc/nginx/certs/server.crt"),
+				pathEnv("SUBMIT_WORKSPACE", "/var/lib/xide/submit"), pathEnv("SUBMIT_NSJAIL_PATH", "/usr/sbin/nsjail"),
 				booleanEnv("SUBMIT_REQUIRE_NSJAIL", true), intEnv("SUBMIT_SANDBOX_UID", 65534),
 				intEnv("SUBMIT_SANDBOX_GID", 65534), longEnv("SUBMIT_DEFAULT_TIMEOUT_MS", 5_000),
 				longEnv("SUBMIT_MAX_TIMEOUT_MS", 60_000), longEnv("SUBMIT_COMPILE_TIMEOUT_MS", 30_000),
@@ -118,12 +116,26 @@ public final class SubmitConfig {
 
 	private static String hostOf(String url) {
 		try {
-			String host = URI.create(url).getHost();
+			URI uri = URI.create(url);
+			String host = uri.getHost();
 			return host == null || host.isBlank() ? null : host;
 		}
 		catch (IllegalArgumentException error) {
 			return null;
 		}
+	}
+
+	/**
+	 * Reads a filesystem path from the environment.
+	 * @param name variable name
+	 * @param fallback default value
+	 * @return the absolute normalized path
+	 */
+	private static Path pathEnv(String name, String fallback) {
+		String value = env(name, fallback);
+		Path path = Path.of(value);
+		Path absolute = path.toAbsolutePath();
+		return absolute.normalize();
 	}
 
 	private static String env(String name, String fallback) {

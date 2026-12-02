@@ -7,7 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.xide.config.SubmitConfig;
 
@@ -39,11 +41,11 @@ public final class NSJailProfile implements AutoCloseable {
 
 		private final String resource;
 
-		Mode(String resource) {
+		private Mode(String resource) {
 			this.resource = resource;
 		}
 
-		String resource() {
+		private String resource() {
 			return resource;
 		}
 
@@ -83,19 +85,11 @@ public final class NSJailProfile implements AutoCloseable {
 			return new NSJailProfile(config.nsjailPath(), null, false);
 		}
 		try {
+			Path directory = artifactRoot == null ? workspace : artifactRoot;
 			String template = readResource(mode);
-			long seconds = Math.max(1, (timeoutMs + 999) / 1000);
-			String rendered = template.replace("{{WORKSPACE}}", escape(workspace.toString()))
-				.replace("{{ARTIFACT_ROOT}}", escape(artifactRoot.toString()))
-				.replace("{{TIME_LIMIT_SECONDS}}", Long.toString(seconds))
-				.replace("{{CPU_SECONDS}}", Long.toString(seconds))
-				.replace("{{MEMORY_MB}}", Integer.toString(Math.max(16, memoryMb)))
-				.replace("{{UID}}", Integer.toString(config.sandboxUid()))
-				.replace("{{GID}}", Integer.toString(config.sandboxGid()))
-				.replace("{{PATH}}", escape(System.getenv().getOrDefault("PATH", "/usr/local/bin:/usr/bin:/bin")))
-				.replace("{{JAVA_HOME}}",
-						escape(System.getenv().getOrDefault("JAVA_HOME", System.getProperty("java.home", ""))));
-			Path configFile = Files.createTempFile("xide-nsjail-", ".cfg");
+			Map<String, String> values = profileValues(config, workspace, directory, timeoutMs, memoryMb);
+			String rendered = render(template, values);
+			Path configFile = Files.createTempFile(directory, "xide-nsjail-", ".cfg");
 			Files.writeString(configFile, rendered, StandardCharsets.UTF_8);
 			return new NSJailProfile(config.nsjailPath(), configFile, true);
 		}
@@ -104,21 +98,83 @@ public final class NSJailProfile implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Builds the placeholder values used by a profile template.
+	 * @param config worker configuration
+	 * @param workspace per-execution workspace
+	 * @param artifactRoot shared compiler artifact directory
+	 * @param timeoutMs timeout in milliseconds
+	 * @param memoryMb memory limit in megabytes
+	 * @return placeholder values keyed by placeholder name
+	 */
+	private static Map<String, String> profileValues(SubmitConfig config, Path workspace, Path artifactRoot,
+			long timeoutMs, int memoryMb) {
+		long seconds = Math.max(1, (timeoutMs + 999) / 1000);
+		String javaHome = System.getenv("JAVA_HOME");
+		if (javaHome == null || javaHome.isBlank()) {
+			javaHome = System.getProperty("java.home", "");
+		}
+		String path = System.getenv("PATH");
+		if (path == null || path.isBlank()) {
+			path = "/usr/local/bin:/usr/bin:/bin";
+		}
+		Map<String, String> values = new LinkedHashMap<>();
+		values.put("{{WORKSPACE}}", workspace.toString());
+		values.put("{{ARTIFACT_ROOT}}", artifactRoot.toString());
+		values.put("{{TIME_LIMIT_SECONDS}}", Long.toString(seconds));
+		values.put("{{CPU_SECONDS}}", Long.toString(seconds));
+		values.put("{{MEMORY_MB}}", Integer.toString(Math.max(16, memoryMb)));
+		values.put("{{UID}}", Integer.toString(config.sandboxUid()));
+		values.put("{{GID}}", Integer.toString(config.sandboxGid()));
+		values.put("{{PATH}}", path);
+		values.put("{{JAVA_HOME}}", javaHome);
+		return values;
+	}
+
+	/**
+	 * Replaces every placeholder in a profile template.
+	 * @param template profile template
+	 * @param values placeholder values
+	 * @return the rendered profile
+	 */
+	private static String render(String template, Map<String, String> values) {
+		String rendered = template;
+		for (Map.Entry<String, String> entry : values.entrySet()) {
+			String value = escape(entry.getValue());
+			rendered = rendered.replace(entry.getKey(), value);
+		}
+		return rendered;
+	}
+
+	/**
+	 * Reads one profile template from the classpath.
+	 * @param mode profile kind
+	 * @return the template text
+	 * @throws IOException when the resource is missing or unreadable
+	 */
 	private static String readResource(Mode mode) throws IOException {
-		try (InputStream input = NSJailProfile.class.getResourceAsStream(RESOURCE_ROOT + mode.resource())) {
+		String resource = RESOURCE_ROOT + mode.resource();
+		try (InputStream input = NSJailProfile.class.getResourceAsStream(resource)) {
 			if (input == null) {
-				throw new IOException("Missing nsjail profile resource: " + RESOURCE_ROOT + mode.resource());
+				throw new IOException("Missing nsjail profile resource: " + resource);
 			}
 			return new String(input.readAllBytes(), StandardCharsets.UTF_8);
 		}
 	}
 
+	/**
+	 * Escapes a value for a quoted nsjail string.
+	 * @param value raw value
+	 * @return the escaped value
+	 */
 	private static String escape(String value) {
-		return value.replace("\\", "\\\\").replace("\"", "\\\"");
+		String escaped = value.replace("\\", "\\\\");
+		return escaped.replace("\"", "\\\"");
 	}
 
 	/**
 	 * Wraps a command with nsjail, or returns it unchanged when the sandbox is disabled.
+	 * The quiet flag keeps nsjail diagnostics out of the merged program output.
 	 * @param command original command
 	 * @return the command to execute
 	 */
@@ -128,8 +184,6 @@ public final class NSJailProfile implements AutoCloseable {
 		}
 		List<String> wrapped = new ArrayList<>(command.size() + 6);
 		wrapped.add(nsjailPath.toString());
-		// nsjail logs to stderr, which is merged with the program output. Keep only
-		// warnings and fatal diagnostics so the response contains just the program.
 		wrapped.add("--quiet");
 		wrapped.add("--config");
 		wrapped.add(configFile.toString());
@@ -150,7 +204,7 @@ public final class NSJailProfile implements AutoCloseable {
 			Files.deleteIfExists(configFile);
 		}
 		catch (IOException ignored) {
-			// A leftover profile in /tmp is harmless and is removed by the OS.
+			return;
 		}
 	}
 

@@ -22,6 +22,10 @@ import java.util.regex.Pattern;
  * output is returned. Output is capped so a malicious program cannot exhaust the worker
  * heap.
  *
+ * <p>
+ * The worker environment is never inherited because it contains the worker token and TLS
+ * material. Every caller passes an explicit minimal environment.
+ *
  * @since v1.1.0
  * @author BrunoRNS
  */
@@ -57,60 +61,52 @@ public final class ProcessRunner {
 	public ProcessOutcome run(List<String> command, Path workingDirectory, String input, long timeoutMs,
 			Map<String, String> environment) throws InterruptedException {
 		long startedAt = System.nanoTime();
-		ProcessBuilder builder = new ProcessBuilder(command);
-		builder.directory(workingDirectory.toFile());
-		builder.redirectErrorStream(true);
-		// Never inherit the worker environment: it contains the worker token and TLS
-		// material. Callers pass an explicit minimal environment instead.
-		builder.environment().clear();
-		builder.environment().putAll(environment);
+		ProcessBuilder builder = builder(command, workingDirectory, environment);
 		Process process;
 		try {
 			process = builder.start();
 		}
 		catch (IOException error) {
-			return new ProcessOutcome("Unable to start the program: " + error.getMessage(), -1, false, false,
-					elapsedMs(startedAt));
+			return startFailure(error, startedAt);
 		}
-
 		OutputCollector collector = new OutputCollector(process.getInputStream(), maxOutputBytes);
+		Thread reader = startReader(collector);
+		Thread writer = startWriter(process.getOutputStream(), input);
+		boolean finished = waitFor(process, timeoutMs);
+		join(reader);
+		join(writer);
+		int exitCode = exitCode(process);
+		long elapsed = elapsedMs(startedAt);
+		return new ProcessOutcome(collector.output(), exitCode, !finished, collector.truncated(), elapsed);
+	}
+
+	private static ProcessBuilder builder(List<String> command, Path workingDirectory,
+			Map<String, String> environment) {
+		ProcessBuilder builder = new ProcessBuilder(command);
+		builder.directory(workingDirectory.toFile());
+		builder.redirectErrorStream(true);
+		builder.environment().clear();
+		builder.environment().putAll(environment);
+		return builder;
+	}
+
+	private static ProcessOutcome startFailure(IOException error, long startedAt) {
+		long elapsed = elapsedMs(startedAt);
+		return new ProcessOutcome("Unable to start the program: " + error.getMessage(), -1, false, false, elapsed);
+	}
+
+	private static Thread startReader(OutputCollector collector) {
 		Thread reader = new Thread(collector, "xide-submit-output");
 		reader.setDaemon(true);
 		reader.start();
+		return reader;
+	}
 
-		Thread writer = new Thread(() -> writeInput(process.getOutputStream(), input), "xide-submit-input");
+	private static Thread startWriter(OutputStream stream, String input) {
+		Thread writer = new Thread(() -> writeInput(stream, input), "xide-submit-input");
 		writer.setDaemon(true);
 		writer.start();
-
-		boolean finished;
-		try {
-			finished = process.waitFor(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
-		}
-		catch (InterruptedException error) {
-			destroy(process);
-			throw error;
-		}
-		if (!finished) {
-			destroy(process);
-			try {
-				process.waitFor(2, TimeUnit.SECONDS);
-			}
-			catch (InterruptedException error) {
-				Thread.currentThread().interrupt();
-			}
-		}
-
-		join(reader);
-		join(writer);
-
-		int exitCode = -1;
-		try {
-			exitCode = process.exitValue();
-		}
-		catch (IllegalThreadStateException ignored) {
-			// The process is still dying after a forced kill.
-		}
-		return new ProcessOutcome(collector.output(), exitCode, !finished, collector.truncated(), elapsedMs(startedAt));
+		return writer;
 	}
 
 	private static void writeInput(OutputStream stream, String input) {
@@ -121,12 +117,40 @@ public final class ProcessRunner {
 			}
 		}
 		catch (IOException ignored) {
-			// The program exited or closed stdin before reading all of the input.
+			return;
+		}
+	}
+
+	private static boolean waitFor(Process process, long timeoutMs) throws InterruptedException {
+		boolean finished;
+		try {
+			finished = process.waitFor(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
+		}
+		catch (InterruptedException error) {
+			destroy(process);
+			throw error;
+		}
+		if (!finished) {
+			destroy(process);
+			waitAfterDestroy(process);
+		}
+		return finished;
+	}
+
+	private static void waitAfterDestroy(Process process) {
+		try {
+			process.waitFor(2, TimeUnit.SECONDS);
+		}
+		catch (InterruptedException error) {
+			Thread.currentThread().interrupt();
 		}
 	}
 
 	private static void destroy(Process process) {
-		process.descendants().forEach(ProcessHandle::destroyForcibly);
+		List<ProcessHandle> descendants = process.descendants().toList();
+		for (ProcessHandle descendant : descendants) {
+			descendant.destroyForcibly();
+		}
 		process.destroyForcibly();
 	}
 
@@ -139,8 +163,18 @@ public final class ProcessRunner {
 		}
 	}
 
+	private static int exitCode(Process process) {
+		try {
+			return process.exitValue();
+		}
+		catch (IllegalThreadStateException ignored) {
+			return -1;
+		}
+	}
+
 	private static long elapsedMs(long startedAt) {
-		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+		long elapsed = System.nanoTime() - startedAt;
+		return TimeUnit.NANOSECONDS.toMillis(elapsed);
 	}
 
 	/**
@@ -159,7 +193,7 @@ public final class ProcessRunner {
 
 		private volatile boolean truncated;
 
-		OutputCollector(InputStream input, int limit) {
+		private OutputCollector(InputStream input, int limit) {
 			this.input = input;
 			this.limit = limit;
 		}
@@ -180,16 +214,16 @@ public final class ProcessRunner {
 				}
 			}
 			catch (IOException ignored) {
-				// The stream was closed because the process was killed.
+				return;
 			}
 		}
 
-		String output() {
+		private String output() {
 			String output = buffer.toString(StandardCharsets.UTF_8);
 			return JVM_OPTION_NOTICE.matcher(output).replaceAll("");
 		}
 
-		boolean truncated() {
+		private boolean truncated() {
 			return truncated;
 		}
 
