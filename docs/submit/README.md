@@ -32,6 +32,10 @@ All student-facing routes below are protected: connect to `/ws/socket`, send `/a
 then send the execution request on the same session. The worker's own handshake is internal
 and does not involve the student.
 
+The Java source is always written as `Main.java`. Kotlin uses SIMPLE-IDE's script
+execution: the default file is `main.kt`, top-level statements run directly, and `.kts`
+file names are also accepted.
+
 ## `/test`
 
 Compiles once (if needed), runs once with the complete input, and returns the merged
