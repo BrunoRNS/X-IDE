@@ -19,8 +19,8 @@ class LanguageTest {
 	void resolvesByExtensionWithOrWithoutDot() {
 		assertEquals(Language.PYTHON, Language.fromExtension("py").orElseThrow());
 		assertEquals(Language.CPP, Language.fromExtension(".cpp").orElseThrow());
+		assertEquals(Language.KOTLIN, Language.fromExtension("kt").orElseThrow());
 		assertEquals(Language.KOTLIN, Language.fromExtension("kts").orElseThrow());
-		assertTrue(Language.fromExtension("kt").isEmpty());
 	}
 
 	@Test
@@ -52,13 +52,15 @@ class LanguageTest {
 
 	@Test
 	void sanitizesClientFileNames() {
+		assertEquals("Main.java", Language.JAVA.defaultFileName());
+		assertEquals("Main.java", Language.JAVA.safeFileName("solution.java"));
 		assertEquals("main.py", Language.PYTHON.safeFileName(null));
 		assertEquals("main.py", Language.PYTHON.safeFileName("../../etc/passwd"));
 		assertEquals("solution.py", Language.PYTHON.safeFileName("solution.py"));
 		assertEquals("main.py", Language.PYTHON.safeFileName("solution.cpp"));
-		assertEquals("main.kts", Language.KOTLIN.defaultFileName());
+		assertEquals("main.kt", Language.KOTLIN.defaultFileName());
+		assertEquals("solution.kt", Language.KOTLIN.safeFileName("solution.kt"));
 		assertEquals("solution.kts", Language.KOTLIN.safeFileName("solution.kts"));
-		assertEquals("main.kts", Language.KOTLIN.safeFileName("solution.kt"));
 	}
 
 }

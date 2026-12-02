@@ -18,7 +18,7 @@ import java.util.Optional;
  */
 public enum Language {
 
-	JAVA("java", ".java", "Java", "java"), KOTLIN("kotlin", ".kts", "Kotlin", "java"),
+	JAVA("java", ".java", "Java", "java"), KOTLIN("kotlin", ".kt", "Kotlin", "java"),
 	GROOVY("groovy", ".groovy", "Groovy", "java"), JAVASCRIPT("javascript", ".js", "JavaScript", "node"),
 	PYTHON("python3", ".py", "Python 3", "python3"), C("c", ".c", "C", "gcc"), CPP("cpp", ".cpp", "C++", "g++"),
 	CSHARP("csharp", ".cs", "C#", "mcs"), GO("go", ".go", "Go", "go"), RUST("rust", ".rs", "Rust", "rustc");
@@ -83,7 +83,7 @@ public enum Language {
 	 * @return the file name
 	 */
 	public String defaultFileName() {
-		return "main" + extension;
+		return this == JAVA ? "Main.java" : "main" + extension;
 	}
 
 	/**
@@ -123,6 +123,9 @@ public enum Language {
 		String normalized = extension.trim().toLowerCase(Locale.ROOT);
 		if (!normalized.startsWith(".")) {
 			normalized = "." + normalized;
+		}
+		if (normalized.equals(".kts")) {
+			return Optional.of(KOTLIN);
 		}
 		for (Language language : values()) {
 			if (language.extension.equals(normalized)) {
@@ -166,6 +169,9 @@ public enum Language {
 	 * @return a safe file name ending with this language extension
 	 */
 	public String safeFileName(String fileName) {
+		if (this == JAVA) {
+			return defaultFileName();
+		}
 		if (fileName == null || fileName.isBlank()) {
 			return defaultFileName();
 		}
@@ -178,6 +184,9 @@ public enum Language {
 		}
 		if (name.isBlank() || name.equals(".") || name.equals("..")) {
 			return defaultFileName();
+		}
+		if (this == KOTLIN && name.toLowerCase(Locale.ROOT).endsWith(".kts")) {
+			return name;
 		}
 		if (!name.toLowerCase(Locale.ROOT).endsWith(extension)) {
 			return defaultFileName();
