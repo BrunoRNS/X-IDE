@@ -20,6 +20,8 @@ import org.xide.sandbox.SandboxedProgram;
  */
 public final class TestSandbox {
 
+	private static final String COMPILER_DIAGNOSTIC_PREFIX = "ERROR: Could not compile ";
+
 	/**
 	 * Runs a program.
 	 * @param config worker configuration
@@ -41,9 +43,19 @@ public final class TestSandbox {
 				return new TestResult(compiled.output(), null, false, true);
 			}
 			ProcessOutcome outcome = program.executeWithUserCpuTime(input, timeout, memoryMb);
+			if (isSimpleIdeCompilerDiagnostic(language, outcome.output())) {
+				return new TestResult(outcome.output(), null, false, true);
+			}
 			Double seconds = outcome.timedOut() ? null : outcome.durationMs() / 1000.0;
 			return new TestResult(outcome.output(), seconds, outcome.timedOut(), null);
 		}
+	}
+
+	private static boolean isSimpleIdeCompilerDiagnostic(Language language, String output) {
+		return switch (language) {
+			case JAVA, KOTLIN, GROOVY -> output.startsWith(COMPILER_DIAGNOSTIC_PREFIX);
+			default -> false;
+		};
 	}
 
 }
