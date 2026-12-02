@@ -126,6 +126,8 @@ async def debug_session(ws, payload: dict, timeout: float = DEBUG_TIMEOUT_S) -> 
                 pass
             return events
         if event.get("state") == "stopped":
+            # Give the adapter time to finish stopping before it receives resume.
+            await asyncio.sleep(0.5)
             await ws.send(
                 json.dumps(
                     {
