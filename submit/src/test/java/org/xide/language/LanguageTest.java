@@ -54,9 +54,9 @@ class LanguageTest {
 
 	@Test
 	void scalesExecutionDefaultsByMeasuredLanguageRuntime() {
-		Map.of(Language.C, 2_000L, Language.CPP, 2_000L, Language.GO, 2_000L, Language.RUST, 2_000L,
-				Language.JAVA, 4_000L, Language.CSHARP, 4_000L, Language.JAVASCRIPT, 4_000L, Language.PYTHON, 4_000L,
-				Language.GROOVY, 6_000L, Language.KOTLIN, 8_000L)
+		Map.of(Language.C, 2_000L, Language.CPP, 2_000L, Language.GO, 2_000L, Language.RUST, 2_000L, Language.JAVA,
+				4_000L, Language.CSHARP, 4_000L, Language.JAVASCRIPT, 4_000L, Language.PYTHON, 4_000L, Language.GROOVY,
+				6_000L, Language.KOTLIN, 8_000L)
 			.forEach((language, expected) -> assertEquals(expected, language.defaultExecutionTimeoutMs(2_000)));
 	}
 
