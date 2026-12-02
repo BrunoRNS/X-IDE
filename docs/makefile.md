@@ -40,7 +40,9 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make build-server` | Compiles `server` and its required modules. |
 | `make build-integration` | Compiles the client tests and dependencies without running them. |
 | `make build-all` | Compiles all project modules. |
+| `make build-submit` | Compiles the `submit` worker and its dependencies. |
 | `make package-server` | Packages the server and required modules into the JAR used by the Docker image. |
+| `make package-submit` | Packages `submit-all.jar` and the `lib/simpleide-*.jar` dependency for the worker image. |
 | `make package-all` | Runs the Maven `package` phase for all modules. |
 
 ## Tests
@@ -50,6 +52,12 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make test-common` | Runs the tests for `common`. |
 | `make test-client` | Runs the tests for `client` and its dependencies. |
 | `make test-server` | Runs the tests for `server` and its dependencies. |
+| `make test-submit` | Runs the tests for the worker features present in the branch. |
+| `make verify-worker` | Checks login and the core worker status route. |
+| `make verify-test` | Runs the `/test` checks (success, timeout, compile error, sandbox limits). |
+| `make verify-submit` | Runs the `/submit` subtask checks. |
+| `make verify-debug` | Runs the `/debug` valid and invalid program checks. |
+| `make submit-verify` | Runs every verification script available in the branch against a running stack. |
 | `make test-integration` | Runs socket integration tests; the socket service must be available. |
 | `make test-all` | Runs the tests for all modules. |
 
@@ -90,17 +98,37 @@ Awaitility's version is managed in the root `pom.xml`; declare it with
 | Command | Description |
 |---|---|
 | `make configure` | Creates `.env` from `.env.example` if `.env` does not exist; it does not overwrite an existing file. |
-| `make run-server` | Configures the environment, builds the `app` image without cache, and starts the Compose stack in the foreground (Ctrl+C stops it). The web UI is available at `https://<server-ip>:8443/`. |
-| `make run-dev-server` | Same stack, but bind-mounts `server/src/main/resources` with the Thymeleaf cache disabled, so template and static-file edits appear on browser refresh. |
+| `make run-server` | Normal run: configures the environment, builds the `full-server` image without cache (resources baked in) and starts the Compose stack in the foreground (Ctrl+C stops it). Template/static edits require a rebuild; use `make run-dev-server` for hot reload. The web UI is available at `https://<server-ip>:8443/`. |
+| `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack, but adds `infra/compose.dev.yaml`, builds the image with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and the Thymeleaf cache disabled, so template and static-file edits appear on browser refresh. It also sets `XIDE_SEED_DEMO_DATA=true`. Java changes still require `make package-server` plus an image rebuild. |
 | `make run-model` | Starts Ollama in CPU mode and downloads `qwen2.5-coder:3b` (about 2 GB on first run). Its API is available at `http://localhost:11434`. X-IDE integration is via WebSocket through Tyrus. |
 | `make stop-server` | Stops and removes the Compose stack services. |
 | `make server-logs` | Follows the Compose services' logs. |
 | `make stack-status` | Shows the status of the Compose services. |
-| `make run-client` | Packages the client, opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. Runs in development mode, so the single-monitor requirement is disabled. |
+| `make run-submit` | Packages the worker, builds the combined `submit` image (`SUBMIT_ROLES=all`) and starts it. It connects outbound only and is not published on any port. |
+| `make run-worker WORKER_ROLE=test` | Starts one isolated worker role (`test`, `debug` or `submit`) instead of the combined worker. The server accepts one worker connection at a time. |
+| `make submit-logs` | Follows the combined `submit` container logs. |
+| `make submit-status` | Shows the combined `submit` container and runs `--check-toolchains` inside it. |
+| `make worker-logs WORKER_ROLE=test` | Follows the isolated worker logs. |
+| `make worker-status WORKER_ROLE=test` | Shows the isolated worker container and runs its toolchain check. |
+| `make run-client` | Normal client: packages the client (tests run), opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. The packaged JAR runs with kiosk rules, so the single-monitor requirement is enforced. |
+| `make run-dev-client` | Dev client: same window/route/message as `run-client`, but packages with `-DskipTests` and enables development mode (`CLIENT_DEV_MODE=true`), relaxing kiosk restrictions such as the single-monitor requirement. Set `CLIENT_DEV_MODE=false` to test kiosk behavior. |
 | `make communication-test` | Packages the client and runs the communication test using the Bash script. |
 | `make communication-test-windows` | Runs the same test using the PowerShell script. |
 | `make remote-test URL=<address>` | Packages the client and sends a message to the specified WebSocket address. `URL` is required. |
 | `make run-clients` | Not implemented yet; exits with an error. |
+
+### Normal vs. dev commands
+
+Each run command has a dev counterpart. They use the same ports, protocol and
+credentials; only the build and reload behavior changes.
+
+| Normal | Dev counterpart | What changes |
+|---|---|---|
+| `make run-server` | `make run-dev-server` | Normal bakes `server/src/main/resources` into the image and rebuilds without cache; dev builds with cache and bind-mounts that directory, disabling the Thymeleaf cache so HTML/CSS edits show on refresh. Both start MySQL + Java server + Nginx; dev also seeds demo data. Java edits still need a rebuild. |
+| `make run-client` | `make run-dev-client` | Normal packages with tests and runs the JAR in kiosk mode (single-monitor rule enforced); dev packages with `-DskipTests` and passes `-Dxide.dev.mode=true`, relaxing kiosk restrictions. Both open the same connection window and send the same route/message. |
+
+Use the normal command to reproduce what students see; use the dev command while
+editing templates/static assets or working on a multi-monitor workstation.
 
 ## Other commands
 
@@ -119,6 +147,7 @@ Pass options on the same command line:
 make build-all MVN_ARGS='-DskipTests'
 make run-server COMPOSE_ARGS='--remove-orphans'
 make run-client CLIENT_ROUTE=/develop/ping CLIENT_MESSAGE=ping
+make run-dev-client CLIENT_DEV_MODE=false
 make remote-test URL=wss://host:8443/ws/socket
 make run-model MODEL_NAME=qwen2.5-coder:3b
 ```
@@ -130,7 +159,7 @@ make run-model MODEL_NAME=qwen2.5-coder:3b
 | `CLIENT_ENDPOINT` | WebSocket endpoint used by communication tests. | `wss://localhost:8443/ws/socket` |
 | `CLIENT_ROUTE` | Route sent by the client. | `/develop/ping` |
 | `CLIENT_MESSAGE` | Message sent by the client. | `ping` |
-| `CLIENT_DEV_MODE` | Enables client development mode on `run-client`; disables the single-monitor requirement. Set to `false` to test the kiosk behavior. | `true` |
+| `CLIENT_DEV_MODE` | Enables client development mode on `run-dev-client`; disables the single-monitor requirement. Set to `false` to test the kiosk behavior. `run-client` always runs in normal mode. | `true` |
 | `MODEL_NAME` | Ollama model pulled by `run-model`; use `qwen2.5-coder:1.5b` for faster inference with less memory. | `qwen2.5-coder:3b` |
 | `URL` | WebSocket destination for `remote-test`. | required for this command |
 

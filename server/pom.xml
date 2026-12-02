@@ -7,12 +7,12 @@
         <?m2e execute onConfiguration,onIncremental?>
         <groupId>org.xide</groupId>
         <artifactId>xide</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <groupId>org.xide</groupId>
     <artifactId>server</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <dependencies>
         <dependency>
             <groupId>com.github.librepdf</groupId>

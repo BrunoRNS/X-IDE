@@ -30,6 +30,7 @@ POMS = {
     "common": ROOT / "common" / "pom.xml",
     "client": ROOT / "client" / "pom.xml",
     "server": ROOT / "server" / "pom.xml",
+    "submit": ROOT / "submit" / "pom.xml",
 }
 
 VERSION_RE = re.compile(r"^[vV]?(\d{1,5})(?:\.(\d{1,5}))?(?:\.(\d{1,5}))?$")
@@ -40,7 +41,7 @@ MODULE_VERSION_RE = {
     name: re.compile(
         rf"(<artifactId>{name}</artifactId>\s*<version>)(?!\$\{{)([^<]+)(</version>)"
     )
-    for name in ("common", "client", "server")
+    for name in ("common", "client", "server", "submit")
 }
 MAIN_VERSION_RE = re.compile(
     r'(private\s+static\s+final\s+String\s+VERSION\s*=\s*")([^"]*)(")'

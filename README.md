@@ -1,11 +1,11 @@
-<h1 align="center">X-IDE</h1>
+<h1 align="center" style="font-size:48px;">X-IDE</h1>
 
 <p align="center">
   <img src="server/src/main/resources/public/logo.png" alt="X-IDE Logo" width="160">
 </p>
 
 <p align="center">
-  <strong>A classroom IDE platform with web UI, WebSocket API, and desktop client</strong>
+  <strong><em>A classroom IDE platform with web UI, WebSocket API, and desktop client</em></strong>
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ graph TB
 ```
 
 | Component | Technology | Port |
-|-----------|------------|------|
+| ----------- | ------------ | ------ |
 | Reverse Proxy | Nginx (TLS 1.3) | 8443 (published) |
 | Web Server | Javalin + Thymeleaf | 8081 (internal) |
 | WebSocket | Tyrus | 8082 (internal) |
@@ -85,7 +85,7 @@ graph TB
 
 ## Project Structure
 
-```
+```txt
 xide/
 ├── common/          # Shared protocol (SocketMessage, codec, router)
 ├── client/          # Swing desktop client (shaded JAR)
@@ -99,10 +99,10 @@ xide/
 ## Key Commands
 
 | Category | Commands |
-|----------|----------|
+| ---------- | ---------- |
 | **Build** | `build-all`, `package-server`, `package-client`, `package-server-bundles` |
-| **Test** | `test-all`, `test-common`, `test-client`, `test-server`, `test-integration` |
-| **Stack** | `run-server`, `run-dev-server`, `stop-server`, `server-logs`, `stack-status` |
+| **Test** | `test-all`, `test-common`, `test-client`, `test-server`, `test-submit`, `test-integration`, `verify-worker`, `verify-test`, `verify-submit`, `verify-debug`, `submit-verify` |
+| **Stack** | `run-server`, `run-dev-server`, `run-submit`, `run-worker`, `stop-server`, `server-logs`, `submit-logs`, `worker-logs`, `stack-status`, `submit-status`, `worker-status` |
 | **Client** | `run-client`, `communication-test`, `remote-test URL=...` |
 | **AI** | `run-model` (Ollama, default `qwen2.5-coder:3b`) |
 | **Style** | `format` (rewrite), `lint` (validate), `imports-check` |
@@ -114,7 +114,7 @@ Run `make help` for the full command list with descriptions.
 `make configure` creates `.env` from `.env.example`. Required variables:
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `DB_PASSWORD` | Application database password | **required** |
 | `DB_ROOT_PASSWORD` | MySQL root password | **required** |
 | `BIND_ADDRESS` | Interface for HTTPS port | `0.0.0.0` |
@@ -125,7 +125,10 @@ Run `make help` for the full command list with descriptions.
 ## Development Workflow
 
 ```bash
-# Hot-reload for templates/static assets
+# Normal stack: resources baked into the image (rebuild for any edit)
+make run-server
+
+# Dev stack: same services/ports, resources bind-mounted with hot reload
 make run-dev-server
 
 # Edit server/src/main/resources/templates/*.html or public/*
@@ -133,8 +136,48 @@ make run-dev-server
 
 # Rebuild Java changes
 make package-server
-docker compose --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build app
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build full-server
+
+# Client: normal (kiosk) vs. dev (kiosk restrictions relaxed, tests skipped)
+make run-client
+make run-dev-client
 ```
+
+`run-dev-server` and `run-dev-client` are the development counterparts of
+`run-server` and `run-client`; the former pair keeps the student/kiosk behavior,
+the latter pair speeds up the local edit loop.
+
+## Submit Worker
+
+Untrusted code runs in a separate `submit` container with no published ports. It connects
+outbound to `wss://full-server:8443/ws/submit`, pins the server certificate, and executes
+each request in `nsjail`. Start it after the main stack:
+
+```bash
+make run-submit                    # combined worker (all roles)
+make run-worker WORKER_ROLE=test   # one isolated role: test, debug or submit
+make submit-logs                   # follow combined worker logs
+make worker-logs WORKER_ROLE=debug # follow one isolated worker
+make submit-status                 # combined worker + toolchain check
+make test-submit                   # run the worker unit tests present in the branch
+make verify-worker                 # core login and status checks
+make verify-test                   # /test checks
+make verify-submit                 # /submit checks
+make verify-debug                  # /debug checks
+make submit-verify                 # every check available in the branch
+```
+
+The worker is split into a shared core and three features. See
+[Worker Branch Split](docs/architecture/worker-split.md) for the branch layout.
+
+Only the server authenticates students; it forwards execution payloads to the worker, which
+never receives credentials. The worker accepts a single main-server address and requires
+`SUBMIT_WORKER_TOKEN`. To move it, change **both** `SUBMIT_SERVER_URL` and
+`SUBMIT_SERVER_IP`, then restart the worker JAR and the server JVM. The full release bundle
+includes the worker; `xide-server-submit-vX.Y.Z.zip` deploys it standalone against a remote
+server. See [Configuration](docs/reference/configuration.md),
+[Submit Worker](docs/submit/README.md) and
+[WebSocket Protocol](docs/reference/websocket-protocol.md) for details.
 
 ## Security Model
 
@@ -148,7 +191,7 @@ docker compose --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml b
 ## Documentation
 
 | Guide | Description |
-|-------|-------------|
+| ------- | ------------- |
 | [Getting Started](docs/getting-started/index.md) | Step-by-step setup |
 | [Architecture](docs/architecture/overview.md) | System design and data flow |
 | [Configuration](docs/reference/configuration.md) | All environment variables |
@@ -173,19 +216,21 @@ make package-server-bundles
 A tagged release publishes, for `vX.Y.Z`:
 
 | Asset | Contents |
-|-------|----------|
+| ------- | ---------- |
 | `xide-client-<platform>-vX.Y.Z.zip` | 8 native client executables (jpackage) |
 | `xide-client-all-vX.Y.Z.jar` | standalone fat client JAR |
-| `xide-server-full-vX.Y.Z.zip` | Java server + Ollama + MySQL |
+| `xide-server-full-vX.Y.Z.zip` | Java server + Ollama + MySQL + submit worker |
 | `xide-server-site-vX.Y.Z.zip` | Java HTTP site (database external) |
 | `xide-server-ai-vX.Y.Z.zip` | Ollama API |
 | `xide-server-database-vX.Y.Z.zip` | standalone MySQL 8.4 |
+| `xide-server-submit-vX.Y.Z.zip` | standalone submit worker (connects to a remote server) |
 
 Every server ZIP includes `run.sh`, `run.cmd`, `run.ps1`, `compose.yaml`, `.env.example`
 and a README. No standalone server JAR is published — the server runs inside Docker
 on a standard Java 17 runtime (JRE + Nginx).
 
 GitHub Actions builds on every push:
+
 - **CI** — Lint, test and bundle checks on feature branches
 - **Develop CI** — Full matrix on `develop` branch
 - **CD** — Docker Hub publish + GitHub Release on tags

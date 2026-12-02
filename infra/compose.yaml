@@ -1,3 +1,54 @@
+x-worker-environment: &worker-environment
+  SUBMIT_SERVER_URL: ${SUBMIT_SERVER_URL:-wss://full-server:8443/ws/submit}
+  SUBMIT_SERVER_IP: ${SUBMIT_SERVER_IP:-172.20.0.10}
+  SUBMIT_SERVER_PORT: ${SUBMIT_SERVER_PORT:-8443}
+  SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in the root .env file}
+  SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
+  SUBMIT_TLS_CERT: ${SUBMIT_TLS_CERT:-/etc/nginx/certs/server.crt}
+  SUBMIT_NSJAIL_PATH: ${SUBMIT_NSJAIL_PATH:-/usr/sbin/nsjail}
+  SUBMIT_SANDBOX_UID: ${SUBMIT_SANDBOX_UID:-65534}
+  SUBMIT_SANDBOX_GID: ${SUBMIT_SANDBOX_GID:-65534}
+  SUBMIT_DEBUG_ENABLED: ${SUBMIT_DEBUG_ENABLED:-true}
+  SUBMIT_RECONNECT_DELAY_MS: ${SUBMIT_RECONNECT_DELAY_MS:-5000}
+  SUBMIT_VALIDATE_TOOLCHAINS: ${SUBMIT_VALIDATE_TOOLCHAINS:-true}
+  SUBMIT_TLS_FINGERPRINT: ${SUBMIT_TLS_FINGERPRINT:-}
+  SUBMIT_WORKSPACE: /var/lib/xide/submit
+  SUBMIT_QUEUE_CAPACITY: ${SUBMIT_QUEUE_CAPACITY:-64}
+  SUBMIT_MEMORY_MB: ${SUBMIT_MEMORY_MB:-256}
+  SUBMIT_DEFAULT_TIMEOUT_MS: ${SUBMIT_DEFAULT_TIMEOUT_MS:-5000}
+  SUBMIT_MAX_TIMEOUT_MS: ${SUBMIT_MAX_TIMEOUT_MS:-60000}
+  SUBMIT_COMPILE_TIMEOUT_MS: ${SUBMIT_COMPILE_TIMEOUT_MS:-30000}
+  SUBMIT_DEBUG_TIMEOUT_MS: ${SUBMIT_DEBUG_TIMEOUT_MS:-120000}
+  SUBMIT_MAX_OUTPUT_BYTES: ${SUBMIT_MAX_OUTPUT_BYTES:-1048576}
+  SUBMIT_REQUIRE_NSJAIL: ${SUBMIT_REQUIRE_NSJAIL:-true}
+  SUBMIT_FIREWALL_ENABLED: ${SUBMIT_FIREWALL_ENABLED:-true}
+  SUBMIT_DNS_IP: ${SUBMIT_DNS_IP:-127.0.0.11}
+  SUBMIT_DNS_PORT: ${SUBMIT_DNS_PORT:-53}
+
+x-worker-common: &worker-common
+  restart: unless-stopped
+  environment:
+    <<: *worker-environment
+  volumes:
+    - tls_certs:/etc/nginx/certs:ro
+    - submit_workspace:/var/lib/xide/submit
+  cap_add:
+    - NET_ADMIN
+    - SYS_ADMIN
+  security_opt:
+    - seccomp=unconfined
+    - apparmor=unconfined
+  depends_on:
+    - full-server
+  healthcheck:
+    test: ["CMD", "java", "-jar", "/opt/xide/submit-all.jar", "--check-toolchains"]
+    interval: 30s
+    timeout: 20s
+    retries: 5
+    start_period: 30s
+  networks:
+    - submit-network
+
 services:
   full-server:
     image: xide-server:local
@@ -16,12 +67,16 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in the root .env file}
       DB_USER: ${DB_USER:?Set DB_USER in the root .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
+      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in the root .env file}
+      SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
-      - xide-network
+      xide-network: {}
+      submit-network:
+        ipv4_address: 172.20.0.10
     depends_on:
       mysql:
         condition: service_healthy
-     
+
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
       # Plain HTTP ports used by the Class page to host folders for students.
@@ -49,11 +104,68 @@ services:
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s   
+      timeout: 10s
+      retries: 30
+      # First-run initialization took ~80s on the reference machine; allow up to
+      # 10x slower hardware (~15 min) plus 5 min of retries before failing.
+      start_period: 900s
     networks:
       - xide-network
+
+  # Combined worker: one process serves every feature present in the image.
+  submit:
+    <<: *worker-common
+    image: xide-worker:all
+    environment:
+      <<: *worker-environment
+      SUBMIT_ROLES: ${SUBMIT_ROLES:-all}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.submit
+      args:
+        WORKER_ROLE: all
+
+  # Optional isolated workers. They are alternatives to the combined worker and
+  # are selected by profile, because the server accepts one worker connection at
+  # a time. Example: docker compose --profile test up -d worker-test
+  worker-test:
+    <<: *worker-common
+    profiles: ["test"]
+    image: xide-worker:test
+    environment:
+      <<: *worker-environment
+      SUBMIT_ROLES: test
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.submit
+      args:
+        WORKER_ROLE: test
+
+  worker-debug:
+    <<: *worker-common
+    profiles: ["debug"]
+    image: xide-worker:debug
+    environment:
+      <<: *worker-environment
+      SUBMIT_ROLES: debug
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.submit
+      args:
+        WORKER_ROLE: debug
+
+  worker-submit:
+    <<: *worker-common
+    profiles: ["submit"]
+    image: xide-worker:submit
+    environment:
+      <<: *worker-environment
+      SUBMIT_ROLES: submit
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.submit
+      args:
+        WORKER_ROLE: submit
 
   ollama:
     image: ollama/ollama:latest
@@ -80,7 +192,12 @@ volumes:
   ollama_data:
   tls_certs:
   uploads_data:
+  submit_workspace:
 
 networks:
   xide-network:
     external: true
+  submit-network:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
