@@ -5,10 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Jackson-based codec translating between {@link SocketMessage} and JSON text,
- * and
- * converting arbitrary objects to
- * {@link com.fasterxml.jackson.databind.JsonNode} trees.
+ * Jackson-based codec translating between {@link SocketMessage} and JSON text, and
+ * converting arbitrary objects to {@link com.fasterxml.jackson.databind.JsonNode} trees.
  *
  * @since v1.0.0
  * @author LuisOtavio13
@@ -40,9 +38,9 @@ public class SocketMessageCodec {
 
 		try {
 			return MAPPER.treeToValue(node, type);
-		} catch (Exception e) {
-			throw new IllegalArgumentException(
-					"Cannot deserialize payload to " + type.getName(), e);
+		}
+		catch (Exception e) {
+			throw new IllegalArgumentException("Cannot deserialize payload to " + type.getName(), e);
 		}
 	}
 
@@ -53,7 +51,8 @@ public class SocketMessageCodec {
 
 		try {
 			return MAPPER.convertValue(node, type);
-		} catch (Exception e) {
+		}
+		catch (Exception e) {
 			throw new IllegalArgumentException("Cannot deserialize payload", e);
 		}
 	}

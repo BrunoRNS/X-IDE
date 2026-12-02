@@ -286,6 +286,23 @@ public class DevelopEndpoint {
 
 The `@WebSocketEndpoint` annotation marks the class for component scanning. The `@WebSocketRoute` annotation maps a route path to a handler method.
 
+### Binding a DTO
+
+Annotate a handler parameter with `@SocketBody` to deserialize the whole message payload
+into a record or POJO:
+
+```java
+public record LoginRequest(String email, String password) {
+}
+
+@WebSocketRoute("/auth/login")
+public String login(@SocketBody LoginRequest request) {
+    return request.email();
+}
+```
+
+Use `@SocketParam("field")` instead when the handler only needs one field of the payload.
+
 ## Testing WebSocket Routes
 
 ### Using the Communication Test

@@ -33,7 +33,7 @@ public final class PrimaryButton extends JButton {
 
 	private boolean hovering;
 
-	PrimaryButton(String text) {
+	public PrimaryButton(String text) {
 		super(text);
 		setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 		setForeground(Color.WHITE);

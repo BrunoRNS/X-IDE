@@ -5,14 +5,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 
 /**
- * Immutable WebSocket protocol frame. {@code route} selects the handler and
- * must not be
- * blank; {@code payload} carries arbitrary JSON; {@code response} marks a
- * message as a
+ * Immutable WebSocket protocol frame. {@code route} selects the handler and must not be
+ * blank; {@code payload} carries arbitrary JSON; {@code response} marks a message as a
  * response to a previous request (and is omitted from JSON when {@code false}).
  * {@link #PING} and {@link #PONG} are the ping/pong payloads;
- * {@link #response(String, JsonNode)} and {@link #textResponse(String, String)}
- * build
+ * {@link #response(String, JsonNode)} and {@link #textResponse(String, String)} build
  * response frames.
  *
  * @since v1.0.0
@@ -40,10 +37,8 @@ public record SocketMessage(String route, JsonNode payload,
 	}
 
 	/**
-	 * Builds a message whose payload is the given object converted to JSON (strings
-	 * stay
-	 * as text payloads). The conversion to a string happens when the message is
-	 * encoded
+	 * Builds a message whose payload is the given object converted to JSON (strings stay
+	 * as text payloads). The conversion to a string happens when the message is encoded
 	 * for sending.
 	 */
 	public static SocketMessage text(String route, Object payload) {

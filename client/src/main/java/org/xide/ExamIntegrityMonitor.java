@@ -83,53 +83,60 @@ public final class ExamIntegrityMonitor {
 	}
 
 	private static void monitorWindowFocus() {
-
 		Window currentActive = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+
 		if (isClientWindow(currentActive)) {
 			ARMED.set(true);
 		}
 
-		AWTEventListener windowFocusListener = event -> {
+		AWTEventListener listener = event -> {
 			if (!(event instanceof WindowEvent windowEvent)) {
 				return;
 			}
 
-			int id = windowEvent.getID();
-
-			if (id == WindowEvent.WINDOW_GAINED_FOCUS || id == WindowEvent.WINDOW_ACTIVATED) {
-				if (isClientWindow(windowEvent.getWindow())) {
-					ARMED.set(true);
-					cancelPendingViolation();
-				}
+			if (windowEvent.getID() != WindowEvent.WINDOW_LOST_FOCUS) {
+				return;
 			}
 
-			else if ((id == WindowEvent.WINDOW_LOST_FOCUS || id == WindowEvent.WINDOW_DEACTIVATED) && ARMED.get()) {
-				Window opposite = windowEvent.getOppositeWindow();
-				if (!isClientWindow(opposite)) {
-					scheduleViolation("An X-IDE window lost focus.");
-				}
+			if (!ARMED.get()) {
+				return;
 			}
+
+			Window opposite = windowEvent.getOppositeWindow();
+
+			// Transição entre janelas pertencentes ao próprio X-IDE.
+			if (isClientWindow(opposite)) {
+				return;
+			}
+
+			scheduleViolation("An X-IDE window lost focus.");
 		};
 
-		FOCUS_LISTENER.set(windowFocusListener);
-		Toolkit.getDefaultToolkit()
-			.addAWTEventListener(windowFocusListener, AWTEvent.WINDOW_FOCUS_EVENT_MASK | AWTEvent.WINDOW_EVENT_MASK);
+		FOCUS_LISTENER.set(listener);
+
+		Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.WINDOW_FOCUS_EVENT_MASK);
 	}
 
 	private static void scheduleViolation(String reason) {
-		// Dá 250ms de tolerância para transições internas de janela ou atrasos do
-		// gerenciador de janelas (X11/Wayland)
+		if (PENDING_VIOLATION.get() != null) {
+			return;
+		}
+
 		ScheduledFuture<?> task = SCHEDULER.schedule(() -> {
+			PENDING_VIOLATION.set(null);
+
+			if (!STARTED.get()) {
+				return;
+			}
+
 			Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
-			if (!isClientWindow(active)) {
+
+			if (active != null && !isClientWindow(active)) {
 				endExam(reason);
 			}
-		}, 250, TimeUnit.MILLISECONDS);
+		}, 1000, TimeUnit.MILLISECONDS);
 
-		ScheduledFuture<?> previous = PENDING_VIOLATION.getAndSet(task);
-		if (previous != null) {
-			previous.cancel(false);
-		}
+		PENDING_VIOLATION.set(task);
 	}
 
 	private static void cancelPendingViolation() {
