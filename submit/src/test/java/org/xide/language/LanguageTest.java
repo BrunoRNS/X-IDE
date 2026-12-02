@@ -51,6 +51,24 @@ class LanguageTest {
 	}
 
 	@Test
+	void scalesExecutionDefaultsByMeasuredLanguageRuntime() {
+		assertEquals(2_000, Language.C.defaultExecutionTimeoutMs(2_000));
+		assertEquals(2_000, Language.RUST.defaultExecutionTimeoutMs(2_000));
+		assertEquals(4_000, Language.PYTHON.defaultExecutionTimeoutMs(2_000));
+		assertEquals(4_000, Language.JAVA.defaultExecutionTimeoutMs(2_000));
+		assertEquals(6_000, Language.GROOVY.defaultExecutionTimeoutMs(2_000));
+		assertEquals(8_000, Language.KOTLIN.defaultExecutionTimeoutMs(2_000));
+	}
+
+	@Test
+	void usesLanguageSpecificDebugDefaults() {
+		assertEquals(120_000, Language.JAVA.defaultDebugTimeoutMs());
+		assertEquals(60_000, Language.GO.defaultDebugTimeoutMs());
+		assertEquals(60_000, Language.JAVASCRIPT.defaultDebugTimeoutMs());
+		assertEquals(60_000, Language.PYTHON.defaultDebugTimeoutMs());
+	}
+
+	@Test
 	void sanitizesClientFileNames() {
 		assertEquals("Main.java", Language.JAVA.defaultFileName());
 		assertEquals("Main.java", Language.JAVA.safeFileName("solution.java"));

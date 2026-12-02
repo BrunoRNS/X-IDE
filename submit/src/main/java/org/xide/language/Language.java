@@ -18,10 +18,12 @@ import java.util.Optional;
  */
 public enum Language {
 
-	JAVA("java", ".java", "Java", "java"), KOTLIN("kotlin", ".kt", "Kotlin", "java"),
-	GROOVY("groovy", ".groovy", "Groovy", "java"), JAVASCRIPT("javascript", ".js", "JavaScript", "node"),
-	PYTHON("python3", ".py", "Python 3", "python3"), C("c", ".c", "C", "gcc"), CPP("cpp", ".cpp", "C++", "g++"),
-	CSHARP("csharp", ".cs", "C#", "mcs"), GO("go", ".go", "Go", "go"), RUST("rust", ".rs", "Rust", "rustc");
+	JAVA("java", ".java", "Java", "java", 2, 120_000), KOTLIN("kotlin", ".kt", "Kotlin", "java", 4, 60_000),
+	GROOVY("groovy", ".groovy", "Groovy", "java", 3, 60_000),
+	JAVASCRIPT("javascript", ".js", "JavaScript", "node", 2, 60_000),
+	PYTHON("python3", ".py", "Python 3", "python3", 2, 60_000), C("c", ".c", "C", "gcc", 1, 60_000),
+	CPP("cpp", ".cpp", "C++", "g++", 1, 60_000), CSHARP("csharp", ".cs", "C#", "mcs", 2, 60_000),
+	GO("go", ".go", "Go", "go", 1, 60_000), RUST("rust", ".rs", "Rust", "rustc", 1, 60_000);
 
 	private final String id;
 
@@ -31,11 +33,18 @@ public enum Language {
 
 	private final String toolchain;
 
-	Language(String id, String extension, String displayName, String toolchain) {
+	private final int executionTimeoutFactor;
+
+	private final long debugTimeoutMs;
+
+	Language(String id, String extension, String displayName, String toolchain, int executionTimeoutFactor,
+			long debugTimeoutMs) {
 		this.id = id;
 		this.extension = extension;
 		this.displayName = displayName;
 		this.toolchain = toolchain;
+		this.executionTimeoutFactor = executionTimeoutFactor;
+		this.debugTimeoutMs = debugTimeoutMs;
 	}
 
 	/**
@@ -68,6 +77,28 @@ public enum Language {
 	 */
 	public String toolchain() {
 		return toolchain;
+	}
+
+	/**
+	 * Default execution timeout for {@code /test} and {@code /submit}, scaled from the
+	 * worker's configured base to account for the measured runtime overhead of this
+	 * language.
+	 * @param baseTimeoutMs configured base timeout in milliseconds
+	 * @return the language-specific default timeout
+	 */
+	public long defaultExecutionTimeoutMs(long baseTimeoutMs) {
+		long positiveBase = Math.max(1, baseTimeoutMs);
+		return positiveBase > Long.MAX_VALUE / executionTimeoutFactor ? Long.MAX_VALUE
+				: positiveBase * executionTimeoutFactor;
+	}
+
+	/**
+	 * Default session timeout for {@code /debug}. Java receives more time because the JDT
+	 * language server has a substantially slower startup than the standalone adapters.
+	 * @return the language-specific debug timeout in milliseconds
+	 */
+	public long defaultDebugTimeoutMs() {
+		return debugTimeoutMs;
 	}
 
 	/**
