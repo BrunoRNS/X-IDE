@@ -220,7 +220,7 @@ public final class SandboxedProgram implements AutoCloseable {
 		environment.put("JAVA_TOOL_OPTIONS",
 				"-Xmx" + Math.max(128, memoryMb - 512)
 						+ "m -XX:CompressedClassSpaceSize=128m -XX:ReservedCodeCacheSize=64m"
-						+ " -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
+						+ " -Xss256k -XX:ActiveProcessorCount=1" + " -XX:+UseSerialGC -XX:TieredStopAtLevel=1");
 		String path = System.getenv("PATH");
 		if (path == null || path.isBlank()) {
 			path = "/usr/local/bin:/usr/bin:/bin";
