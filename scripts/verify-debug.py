@@ -10,8 +10,6 @@ Usage:
 
 from __future__ import annotations
 
-import uuid
-
 import worker_client as client
 import language_cases as cases
 
@@ -22,7 +20,6 @@ TIMEOUT_MESSAGE = "Tempo limite de execução atingido sem ponto de parada"
 def payload(language: str, file_name: str, code: str, breakpoints: list[int] | None = None,
             input_text: str = "", timeout_ms: int = 90_000) -> dict:
     return {
-        "requestId": str(uuid.uuid4()),
         "language": language,
         "fileName": file_name,
         "code": code,

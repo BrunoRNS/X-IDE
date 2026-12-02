@@ -165,6 +165,7 @@ public final class DebugSandbox {
 	 * @throws InterruptedException when the worker is interrupted
 	 */
 	private void start(RunState state, DebugRequest request) throws IOException, InterruptedException {
+		clearPendingInput();
 		openWorkspace(state, request);
 		state.outputListener = attachOutput(state);
 		DapSession.Listener listener = createListener(state);
@@ -178,6 +179,12 @@ public final class DebugSandbox {
 		state.events.accept(DebugEvent.started(state.requestId));
 		prepareInput(state.session, request.input(), state.events, state.requestId);
 		scheduleWatchdog(state);
+	}
+
+	private static void clearPendingInput() throws InterruptedException {
+		Input input = Input.getInstance();
+		while (input.get(0) != null) {
+		}
 	}
 
 	/**
