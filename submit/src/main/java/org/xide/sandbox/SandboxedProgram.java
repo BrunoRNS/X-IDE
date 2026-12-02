@@ -193,8 +193,8 @@ public final class SandboxedProgram implements AutoCloseable {
 	 */
 	private static int effectiveMemoryMb(Language language, int requested) {
 		int floor = switch (language) {
-			case JAVA, KOTLIN, GROOVY -> 1_024;
-			case CSHARP, CPP, C, GO, RUST -> 512;
+			case JAVA, KOTLIN, GROOVY, GO -> 1_024;
+			case CSHARP, CPP, C, RUST -> 512;
 			case JAVASCRIPT, PYTHON -> 128;
 		};
 		return Math.max(Math.max(16, requested), floor);
