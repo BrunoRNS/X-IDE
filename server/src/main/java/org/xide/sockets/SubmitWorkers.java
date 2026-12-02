@@ -1,6 +1,7 @@
 package org.xide.sockets;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -160,7 +161,9 @@ public final class SubmitWorkers {
 		String requestId = UUID.randomUUID().toString();
 		PendingRequest pending = new PendingRequest(route, new CompletableFuture<>());
 		PENDING.put(requestId, pending);
-		PENDING_BY_ROUTE.computeIfAbsent(route, key -> new ConcurrentLinkedQueue<>()).add(requestId);
+		ConcurrentLinkedQueue<String> routeQueue = PENDING_BY_ROUTE.computeIfAbsent(route,
+				key -> new ConcurrentLinkedQueue<>());
+		routeQueue.add(requestId);
 		try {
 			synchronized (session) {
 				session.getBasicRemote()
@@ -252,7 +255,7 @@ public final class SubmitWorkers {
 		}
 		try {
 			Map<?, ?> parsed = SocketMessageCodec.fromJsonNode(status.payload(), Map.class);
-			Map<String, Object> copy = new java.util.HashMap<>();
+			Map<String, Object> copy = new HashMap<>();
 			parsed.forEach((key, value) -> copy.put(String.valueOf(key), value));
 			lastStatus = Map.copyOf(copy);
 		}
@@ -297,7 +300,9 @@ public final class SubmitWorkers {
 		return PINNED_ADDRESS.get();
 	}
 
-	/** Resets the registry; used by tests so global state does not leak between cases. */
+	/**
+	 * Resets the registry so global state does not leak between tests.
+	 */
 	static void reset() {
 		WORKERS.clear();
 		PENDING.clear();
@@ -352,7 +357,7 @@ public final class SubmitWorkers {
 			}
 		}
 		catch (ReflectiveOperationException | RuntimeException ignored) {
-			// Another WebSocket container may not expose the remote address.
+			return null;
 		}
 		return null;
 	}
@@ -362,11 +367,16 @@ public final class SubmitWorkers {
 			session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, reason));
 		}
 		catch (Exception ignored) {
-			// The session may already be closed.
+			return;
 		}
 	}
 
-	/** One in-flight worker call. */
+	/**
+	 * One in-flight worker call.
+	 *
+	 * @param route route of the request
+	 * @param future future completed by the worker response
+	 */
 	private record PendingRequest(String route, CompletableFuture<SocketMessage> future) {
 	}
 

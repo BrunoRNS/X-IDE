@@ -82,6 +82,11 @@ class SubmitWorkersTest {
 		}
 	}
 
+	/**
+	 * Answers concurrent requests out of arrival order, so correlation must follow the
+	 * request id instead of the per-route FIFO.
+	 * @throws Exception when the test threads fail
+	 */
 	@Test
 	void correlatesConcurrentRequestsOnTheSameRouteById() throws Exception {
 		ConcurrentLinkedQueue<String> sent = new ConcurrentLinkedQueue<>();
@@ -98,8 +103,6 @@ class SubmitWorkersTest {
 				.supplyAsync(() -> SubmitWorkers.request("/test", Map.of("n", 2), 5_000), caller);
 
 			assertTrue(twoSends.await(5, TimeUnit.SECONDS), "the worker requests were not sent");
-			// The two callers run concurrently, so the send order is not the same as
-			// the future order. Map each frame by its payload instead of by index.
 			String idForOne = null;
 			String idForTwo = null;
 			for (String frame : sent) {
@@ -115,8 +118,6 @@ class SubmitWorkersTest {
 			assertNotNull(idForTwo);
 			assertNotEquals(idForOne, idForTwo);
 
-			// Answer the second request first: correlation must follow the id, not
-			// arrival order.
 			SubmitWorkers.complete(SocketMessage.response("/test", SocketMessageCodec.toJsonNode("two"), idForTwo));
 			SubmitWorkers.complete(SocketMessage.response("/test", SocketMessageCodec.toJsonNode("one"), idForOne));
 

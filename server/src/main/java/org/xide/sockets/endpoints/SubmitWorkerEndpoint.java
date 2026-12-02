@@ -92,10 +92,12 @@ public final class SubmitWorkerEndpoint {
 	}
 
 	/**
-	 * The shared secret is mandatory. A deployment may opt out only by explicitly setting
+	 * Checks the shared worker token. A deployment may opt out only by explicitly setting
 	 * {@code SUBMIT_ALLOW_UNTOKENED_WORKER=true}, which is intended for local
 	 * development; otherwise an unconfigured token would silently reduce authentication
 	 * to IP pinning.
+	 * @param session worker session
+	 * @return {@code true} when the request presents the configured token
 	 */
 	private static boolean tokenMatches(Session session) {
 		String expected = env("SUBMIT_WORKER_TOKEN");
@@ -107,7 +109,15 @@ public final class SubmitWorkerEndpoint {
 			return allowUntokened;
 		}
 		List<String> provided = session.getRequestParameterMap().get("token");
-		return provided != null && provided.stream().anyMatch(expected::equals);
+		if (provided == null) {
+			return false;
+		}
+		for (String value : provided) {
+			if (expected.equals(value)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static String env(String name) {
@@ -129,7 +139,7 @@ public final class SubmitWorkerEndpoint {
 			session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, reason));
 		}
 		catch (Exception ignored) {
-			// The session may already be closed.
+			return;
 		}
 	}
 
