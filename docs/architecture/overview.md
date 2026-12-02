@@ -89,12 +89,11 @@ student code. It has no listening port: it connects outbound to the main server 
 pins the worker source IP for the lifetime of its JVM, so no other IP is accepted until
 the process restarts and the worker JAR restart is what can change the address it uses.
 
-The worker is split into a shared core and three independent features (`test`, `submit`
-and `debug`). The core owns the protocol correlation id, the queue, the process/sandbox
-layer, the language registry, the outbound client and the server-side worker registry.
-Each feature adds only its DTOs, runner, sandbox and routes. `SUBMIT_ROLES` selects the
-features at startup, so one image can run the combined worker (`all`) or a single role.
-See [Worker Branch Split](worker-split.md) for the branch ownership and merge order.
+The worker can run every execution feature or only a subset. `SUBMIT_ROLES` selects them
+at startup (`all` by default), so one image serves the combined classroom worker and, when
+needed, a container that exposes a single role. `/develop/ping` and `/sandbox/status` are
+always available; `/test`, `/submit` and `/debug` are registered only when their role is
+enabled.
 
 Every execution is synchronous and goes through one bounded FIFO thread: `/test` compiles
 once and runs once, `/submit` compiles once and runs every case of every subtask, and

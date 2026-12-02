@@ -240,10 +240,8 @@ server-generated `requestId` inside the payload. Every request carries its own `
 and `memoryMb`, and every reply is JSON.
 
 The main server forwards the student-facing routes below to the worker over that link.
-`/sandbox/status` and `/develop/ping` belong to the core and are always available. `/test`,
-`/submit` and `/debug` belong to the feature branches and are registered only when their
-role is enabled by `SUBMIT_ROLES` (`all` by default). See
-[Worker Branch Split](../architecture/worker-split.md).
+`/sandbox/status` and `/develop/ping` are always available. `/test`, `/submit` and `/debug`
+are registered only when their role is enabled by `SUBMIT_ROLES` (`all` by default).
 
 ### `/test`
 
@@ -370,8 +368,8 @@ consume it. A session that never stops emits:
 }
 ```
 
-The core fields are always present. `roles` is the enabled `SUBMIT_ROLES` set. Feature
-branches may add their own fields (`debugEnabled` comes from the debug branch).
+The core fields are always present. `roles` is the enabled `SUBMIT_ROLES` set. Features
+may add their own fields (`debugEnabled` comes from the debug feature).
 
 ### `/develop/ping`
 

@@ -8,7 +8,6 @@ Welcome to the X-IDE documentation. This project is a Java 17 Maven multi-module
 |---------|-------------|
 | [Getting Started](getting-started/index.md) | Quick setup and first run |
 | [Architecture](architecture/overview.md) | System architecture and design |
-| [Worker Branch Split](architecture/worker-split.md) | Core/feature branch layout, roles and merge order |
 | [Configuration](reference/configuration.md) | Environment variables and settings |
 | [Commands](reference/commands.md) | All Makefile commands |
 | [WebSocket Protocol](reference/websocket-protocol.md) | SocketMessage format and routes |

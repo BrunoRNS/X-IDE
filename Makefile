@@ -191,7 +191,7 @@ Runtime:
   verify-worker                       Check login and the core worker status.
   verify-test | verify-debug | verify-submit
                                       Run the end-to-end checks of one feature.
-  submit-verify                       Run every check available in the branch:
+  submit-verify                       Run every worker verification check:
                                       /test, /submit, /debug, valid and invalid
                                       debug code. Configurable with
                                       SUBMIT_CLIENT_URL/EMAIL/PASSWORD.
@@ -312,9 +312,8 @@ test-server:
 test-submit:
 	$(MVNW) $(MVN_ARGS) -pl submit -am test
 
-# Requires the full-server, mysql and worker services to be running. Feature
-# scripts are present only on their branch, so `submit-verify` is the combined
-# check and the individual targets are safe on a feature branch.
+# Requires the full-server, mysql and worker services to be running. Each role
+# also has its own script, so `submit-verify` is the combined check.
 verify-worker:
 	python3 scripts/verify-worker.py
 

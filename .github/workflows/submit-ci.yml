@@ -66,7 +66,7 @@ jobs:
           echo "detected=$(python3 scripts/worker-roles.py --detected)" >> "$GITHUB_OUTPUT"
           echo "features=$(python3 scripts/worker-roles.py --features)" >> "$GITHUB_OUTPUT"
 
-      - name: Build one image per role present in the branch
+      - name: Build one image per role present in the checkout
         run: |
           for role in ${{ steps.roles.outputs.detected }}; do
             echo "Building xide-worker:${role}"

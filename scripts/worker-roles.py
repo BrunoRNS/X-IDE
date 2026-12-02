@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Detect the worker feature roles present in a checkout.
 
-The branch split keeps one Dockerfile and one CI workflow. This helper lets CI
-build exactly the roles that exist on the current branch instead of assuming
-that every feature is present.
+The worker keeps one Dockerfile and one CI workflow. This helper lets CI build
+exactly the roles that exist in the checkout instead of assuming that every
+feature is present.
 
 Usage:
   python3 scripts/worker-roles.py --detected     # core test debug submit

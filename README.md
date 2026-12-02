@@ -159,16 +159,16 @@ make run-worker WORKER_ROLE=test   # one isolated role: test, debug or submit
 make submit-logs                   # follow combined worker logs
 make worker-logs WORKER_ROLE=debug # follow one isolated worker
 make submit-status                 # combined worker + toolchain check
-make test-submit                   # run the worker unit tests present in the branch
+make test-submit                   # run the worker unit tests
 make verify-worker                 # core login and status checks
 make verify-test                   # /test checks
 make verify-submit                 # /submit checks
 make verify-debug                  # /debug checks
-make submit-verify                 # every check available in the branch
+make submit-verify                 # every verification check
 ```
 
-The worker is split into a shared core and three features. See
-[Worker Branch Split](docs/architecture/worker-split.md) for the branch layout.
+`SUBMIT_ROLES` controls which execution routes the worker registers; the default `all`
+serves `/test`, `/submit` and `/debug` together.
 
 Only the server authenticates students; it forwards execution payloads to the worker, which
 never receives credentials. The worker accepts a single main-server address and requires

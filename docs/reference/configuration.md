@@ -111,11 +111,10 @@ that allow rule, so a debuggee sharing the container network namespace cannot re
 main server. IPv6 egress is dropped too.
 
 The `submit` Compose service runs the combined worker. The `worker-test`, `worker-debug`
-and `worker-submit` services are isolated alternatives selected by profile; the server
-accepts one worker connection at a time, so use either the combined worker or one isolated
-role. The image build argument `WORKER_ROLE` sets the default `SUBMIT_ROLES` value, which
-lets CI publish `xide-worker:test`, `xide-worker:debug` and `xide-worker:submit` from the
-same Dockerfile. See [Worker Branch Split](../architecture/worker-split.md).
+and `worker-submit` services are alternatives selected by profile; the server accepts one
+worker connection at a time, so use either the combined worker or one isolated role. The
+image build argument `WORKER_ROLE` sets the default `SUBMIT_ROLES` value, so the same
+Dockerfile can produce a combined image and role-specific images.
 
 ## Optional Features
 

@@ -5,14 +5,9 @@ outbound to the main server at `wss://<host>:8443/ws/submit`; it never listens o
 The main server forwards `/test`, `/submit`, `/debug` and `/sandbox/status` to the worker
 over that link and relays the JSON replies.
 
-The worker is split into a shared core and three independent features. The core branch
-provides the runtime, queue, sandbox, toolchains, outbound client and the
-`/develop/ping` and `/sandbox/status` routes. The `test`, `submit` and `debug` branches
-add their own DTOs, runners, sandboxes and routes. `SUBMIT_ROLES` selects the features at
-startup: `all` for the combined classroom worker, or `test`, `debug`, `submit` (or a
-comma-separated subset) for an isolated role. See
-[Worker Branch Split](../architecture/worker-split.md) for the branch ownership and the
-merge order.
+`SUBMIT_ROLES` selects the routes the worker registers at startup: `all` for the combined
+classroom worker, or `test`, `debug`, `submit` (or a comma-separated subset) to expose only
+those features. `/develop/ping` and `/sandbox/status` are always available.
 
 Key rules:
 
@@ -333,7 +328,7 @@ make verify-worker                 # core login and status checks
 make verify-test                   # /test, timeout, compile error and sandbox checks
 make verify-submit                 # /submit subtask checks
 make verify-debug                  # /debug valid and invalid program checks
-make submit-verify                 # every check available in the branch
+make submit-verify                 # every verification check
 ```
 
 The verification scripts log in with `tester@xide.local` by default. Override

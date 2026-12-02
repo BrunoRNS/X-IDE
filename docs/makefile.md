@@ -52,12 +52,12 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 | `make test-common` | Runs the tests for `common`. |
 | `make test-client` | Runs the tests for `client` and its dependencies. |
 | `make test-server` | Runs the tests for `server` and its dependencies. |
-| `make test-submit` | Runs the tests for the worker features present in the branch. |
+| `make test-submit` | Runs the worker tests. |
 | `make verify-worker` | Checks login and the core worker status route. |
 | `make verify-test` | Runs the `/test` checks (success, timeout, compile error, sandbox limits). |
 | `make verify-submit` | Runs the `/submit` subtask checks. |
 | `make verify-debug` | Runs the `/debug` valid and invalid program checks. |
-| `make submit-verify` | Runs every verification script available in the branch against a running stack. |
+| `make submit-verify` | Runs every worker verification script against a running stack. |
 | `make test-integration` | Runs socket integration tests; the socket service must be available. |
 | `make test-all` | Runs the tests for all modules. |
 
