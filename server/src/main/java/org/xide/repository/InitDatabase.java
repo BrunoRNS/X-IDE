@@ -40,6 +40,7 @@ public class InitDatabase {
 			smt.execute(Submission.getTriggerInsert());
 		}
 
+		seedDemoDataIfNeeded();
 		System.out.println("Tables create!");
 	}
 
@@ -58,6 +59,22 @@ public class InitDatabase {
 		}
 		if (!hasColumn(smt, "problem", "restriction")) {
 			smt.execute("ALTER TABLE problem ADD COLUMN restriction TEXT");
+		}
+	}
+
+	private void seedDemoDataIfNeeded() {
+		String flag = System.getenv("XIDE_SEED_DEMO_DATA");
+		if (flag == null || !flag.equalsIgnoreCase("true")) {
+			return;
+		}
+		try {
+			if (UserRepo.getUser("tester@xide.local", "test") == null) {
+				UserRepo.save("tester@xide.local", "test", "Demo Tester");
+				System.out.println("Seeded demo user tester@xide.local / test");
+			}
+		}
+		catch (Exception error) {
+			System.out.println("Demo seed failed: " + error.getMessage());
 		}
 	}
 
