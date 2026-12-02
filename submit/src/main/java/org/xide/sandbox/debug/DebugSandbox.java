@@ -6,7 +6,10 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -27,10 +30,14 @@ import org.xide.sandbox.SandboxPermissions;
 
 import io.simpleide.api.Debugger;
 import io.simpleide.api.LanguageServers;
+import io.simpleide.dap.DapAdapter;
+import io.simpleide.dap.JavaDebugBridge;
 import io.simpleide.dap.DapManager;
+import io.simpleide.dap.DapRegistry;
 import io.simpleide.dap.DapSession;
 import io.simpleide.language.io.Input;
 import io.simpleide.language.io.Output;
+import io.simpleide.language.config.LangPlatform;
 import io.simpleide.lsp.client.LspClient;
 
 /**
@@ -170,14 +177,22 @@ public final class DebugSandbox {
 		state.outputListener = attachOutput(state);
 		DapSession.Listener listener = createListener(state);
 		state.clock.start();
-		state.session = awaitStart(state.language, state.source, request.breakpoints(), listener, state.startupTimeout,
-				state.events, state.requestId);
+		Path stdinFile = null;
+		if (state.language == Language.GO) {
+			stdinFile = state.workspace.resolve("stdin.txt");
+			Files.writeString(stdinFile, request.input() == null ? "" : request.input(), StandardCharsets.UTF_8);
+			SandboxPermissions.makeReadable(stdinFile);
+		}
+		state.session = awaitStart(state.language, state.source, request.breakpoints(), stdinFile, listener,
+				state.startupTimeout, state.events, state.requestId);
 		if (state.session == null) {
 			return;
 		}
 		DebugSessions.getInstance().register(state.requestId, state.session, state.source);
 		state.events.accept(DebugEvent.started(state.requestId));
-		prepareInput(state.session, request.input(), state.events, state.requestId);
+		if (state.language != Language.GO) {
+			prepareInput(state.session, request.input(), state.events, state.requestId);
+		}
 		scheduleWatchdog(state);
 	}
 
@@ -298,6 +313,7 @@ public final class DebugSandbox {
 	 * @param language requested language
 	 * @param source source file
 	 * @param breakpoints requested breakpoints
+	 * @param stdinFile input file for adapters that launch the debuggee internally
 	 * @param listener adapter listener
 	 * @param startupTimeout startup budget in milliseconds
 	 * @param events event consumer
@@ -305,7 +321,7 @@ public final class DebugSandbox {
 	 * @return the started session, or {@code null} after a terminal error was emitted
 	 * @throws InterruptedException when the worker is interrupted
 	 */
-	private DapSession awaitStart(Language language, Path source, List<Integer> breakpoints,
+	private DapSession awaitStart(Language language, Path source, List<Integer> breakpoints, Path stdinFile,
 			DapSession.Listener listener, long startupTimeout, Consumer<DebugEvent> events, String requestId)
 			throws InterruptedException {
 		AtomicReference<DapSession> opened = new AtomicReference<>();
@@ -313,7 +329,7 @@ public final class DebugSandbox {
 		CountDownLatch done = new CountDownLatch(1);
 		starters.execute(() -> {
 			try {
-				opened.set(start(language, source, breakpoints, listener));
+				opened.set(start(language, source, breakpoints, stdinFile, listener));
 			}
 			catch (Throwable error) {
 				failure.set(error);
@@ -370,22 +386,54 @@ public final class DebugSandbox {
 	 * @param language requested language
 	 * @param source source file
 	 * @param breakpoints requested breakpoints
+	 * @param stdinFile input file for adapters that launch the debuggee internally
 	 * @param listener adapter listener
 	 * @return the started session
 	 * @throws DapManager.DapUnavailableException when the adapter cannot start
 	 */
-	private DapSession start(Language language, Path source, List<Integer> breakpoints, DapSession.Listener listener)
-			throws DapManager.DapUnavailableException {
+	private DapSession start(Language language, Path source, List<Integer> breakpoints, Path stdinFile,
+			DapSession.Listener listener) throws DapManager.DapUnavailableException {
+		if (language == Language.JAVASCRIPT || language == Language.GO) {
+			DapRegistry registry = DapRegistry.loadDefault();
+			List<DapAdapter> adapters = registry.getAdapters().stream().map(adapter -> {
+				if (language == Language.JAVASCRIPT && !"js-debug".equals(adapter.getId())
+						|| language == Language.GO && !"delve".equals(adapter.getId())) {
+					return adapter;
+				}
+				Map<String, Object> launchArguments = new HashMap<>(adapter.getLaunchArguments());
+				if (language == Language.JAVASCRIPT) {
+					launchArguments.put("console", "integratedTerminal");
+				}
+				else {
+					launchArguments.put("stdinFrom", Objects.requireNonNull(stdinFile).toString());
+				}
+				return new DapAdapter(adapter.getId(), adapter.getName(), adapter.getVersion(), adapter.getLanguageId(),
+						adapter.getCommand(), adapter.getArguments(), adapter.getDownloads(), adapter.getTransport(),
+						launchArguments, adapter.getEnvironment());
+			}).toList();
+			return new DapManager(new DapRegistry(adapters), LangPlatform.getCurrentPlatform()).start(source,
+					breakpoints, listener);
+		}
 		if (language != Language.JAVA) {
 			return Debugger.start(source, breakpoints, listener);
 		}
 		try {
 			LspClient client = LanguageServers.connect(source, null).get(60, TimeUnit.SECONDS);
-			return Debugger.startJava(source, client, breakpoints, listener);
+			JavaDebugBridge.JavaDebugClient debugClient = client::executeCommand;
+			int port = JavaDebugBridge.startDebugSession(debugClient);
+			Map<String, Object> launchArguments = JavaDebugBridge.launchArguments(debugClient, source);
+			launchArguments.put("console", "integratedTerminal");
+			DapSession session = new DapSession(source, port, launchArguments, listener);
+			session.start(breakpoints);
+			return session;
 		}
 		catch (InterruptedException error) {
 			Thread.currentThread().interrupt();
 			throw new DapManager.DapUnavailableException("Java language server startup was interrupted", error);
+		}
+		catch (IOException error) {
+			throw new DapManager.DapUnavailableException("Java debug session startup failed: " + error.getMessage(),
+					error);
 		}
 		catch (ExecutionException | TimeoutException | RuntimeException error) {
 			throw new DapManager.DapUnavailableException(
