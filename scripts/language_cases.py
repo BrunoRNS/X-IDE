@@ -130,7 +130,7 @@ LANGUAGES: dict[str, dict] = {
             "if(((i*31+j*17)&1)==0)c++;System.out.println(c);}}\n"
         ),
         "n_linear": 5_000_000,
-        "n_quadratic": 12_000,
+        "n_quadratic": 50_000,
     },
     "kotlin": {
         "file": "main.kt",
@@ -153,7 +153,7 @@ LANGUAGES: dict[str, dict] = {
             "println(c)\n"
         ),
         "n_linear": 2_000_000,
-        "n_quadratic": 8_000,
+        "n_quadratic": 48_000,
     },
     "groovy": {
         "file": "main.groovy",
