@@ -88,7 +88,7 @@ async def debug_session(ws, payload: dict, timeout: float = DEBUG_TIMEOUT_S) -> 
     """Runs a debug session and returns its events after resuming every stop."""
 
     deadline = time.monotonic() + timeout
-    request_id = payload["requestId"]
+    request_id = None
     await ws.send(json.dumps({"route": "/debug", "payload": payload}))
     events: list[dict] = []
     while True:
@@ -98,13 +98,14 @@ async def debug_session(ws, payload: dict, timeout: float = DEBUG_TIMEOUT_S) -> 
             raise Failure(f"/debug rejected: {message.get('payload')}")
         if route == "/debug" and message.get("response"):
             ack = message.get("payload") or {}
-            if ack.get("state") != "started" or ack.get("requestId") != request_id:
+            request_id = ack.get("requestId")
+            if ack.get("state") != "started" or not isinstance(request_id, str) or not request_id:
                 raise Failure(f"unexpected /debug ack: {ack}")
             continue
         if route != "/debug/event":
             continue
         event = message.get("payload") or {}
-        if event.get("requestId") != request_id:
+        if request_id is None or event.get("requestId") != request_id:
             continue
         events.append(event)
         if event.get("terminal"):
