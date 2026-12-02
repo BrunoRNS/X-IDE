@@ -86,8 +86,8 @@ Key controllers:
 The `submit` module is a separate container on `submit-network` that runs untrusted
 student code. It has no listening port: it connects outbound to the main server at
 `wss://full-server:8443/ws/submit`. The first exchange is a ping/pong; the main server
-pins the worker source IP for the lifetime of its JVM, so no other IP is accepted until
-the process restarts and the worker JAR restart is what can change the address it uses.
+pins the worker source IP for the lifetime of its JVM, so changing the accepted address
+requires restarting the server JVM and pointing the worker at the new address.
 
 The worker can run every execution feature or only a subset. `SUBMIT_ROLES` selects them
 at startup (`all` by default), so one image serves the combined classroom worker and, when

@@ -9,6 +9,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +43,8 @@ import io.simpleide.language.AbstractLanguage;
  * @author BrunoRNS
  */
 public final class SandboxedProgram implements AutoCloseable {
+
+	private static final Path USER_CPU_TIME_SCRIPT = Path.of("/opt/xide/worker-time.sh");
 
 	private static final Field PROCESS_STEPS = field("processSteps");
 
@@ -266,7 +269,7 @@ public final class SandboxedProgram implements AutoCloseable {
 			return new ProcessOutcome("", 0, false, false, 0);
 		}
 		for (List<String> command : compileCommands) {
-			ProcessOutcome outcome = run(command, "", timeoutMs, memoryMb);
+			ProcessOutcome outcome = run(command, "", timeoutMs, memoryMb, false);
 			if (!outcome.succeeded()) {
 				return outcome;
 			}
@@ -294,7 +297,20 @@ public final class SandboxedProgram implements AutoCloseable {
 	 * @throws InterruptedException when the caller is interrupted
 	 */
 	public ProcessOutcome execute(String input, long timeoutMs, int memoryMb) throws InterruptedException {
-		return run(executeCommand, input, timeoutMs, effectiveMemoryMb(language, memoryMb));
+		return run(executeCommand, input, timeoutMs, effectiveMemoryMb(language, memoryMb), false);
+	}
+
+	/**
+	 * Runs the program and measures user CPU time in the worker container.
+	 * @param input standard input, delivered all at once and followed by EOF
+	 * @param timeoutMs timeout in milliseconds
+	 * @param memoryMb memory limit in megabytes
+	 * @return the captured outcome
+	 * @throws InterruptedException when the caller is interrupted
+	 */
+	public ProcessOutcome executeWithUserCpuTime(String input, long timeoutMs, int memoryMb)
+			throws InterruptedException {
+		return run(executeCommand, input, timeoutMs, effectiveMemoryMb(language, memoryMb), true);
 	}
 
 	/**
@@ -306,15 +322,73 @@ public final class SandboxedProgram implements AutoCloseable {
 	 * @return the captured outcome
 	 * @throws InterruptedException when the caller is interrupted
 	 */
-	private ProcessOutcome run(List<String> command, String input, long timeoutMs, int executionMemoryMb)
-			throws InterruptedException {
+	private ProcessOutcome run(List<String> command, String input, long timeoutMs, int executionMemoryMb,
+			boolean measureUserCpuTime) throws InterruptedException {
 		List<String> resolved = resolveExecutable(command);
 		CleanTmpUtil.clean(config, workspace);
+		Path userCpuTimeFile = null;
 		try (NSJailProfile profile = NSJailProfile.create(config, NSJailProfile.Mode.EXECUTE, workspace, artifactRoot,
 				timeoutMs, executionMemoryMb)) {
 			List<String> wrapped = profile.wrap(resolved);
+			if (measureUserCpuTime && Files.isExecutable(USER_CPU_TIME_SCRIPT)) {
+				userCpuTimeFile = createUserCpuTimeFile();
+				wrapped = timeCommand(wrapped, userCpuTimeFile);
+			}
 			Map<String, String> environment = environment(workspace, executionMemoryMb);
-			return runner.run(wrapped, workspace, input, timeoutMs, environment);
+			ProcessOutcome outcome = runner.run(wrapped, workspace, input, timeoutMs, environment);
+			if (userCpuTimeFile == null || outcome.timedOut()) {
+				return outcome;
+			}
+			return withUserCpuTime(outcome, userCpuTimeFile);
+		}
+		catch (IOException error) {
+			throw new UncheckedIOException("Unable to measure user CPU time", error);
+		}
+		finally {
+			deleteUserCpuTimeFileIfPresent(userCpuTimeFile);
+		}
+	}
+
+	private Path createUserCpuTimeFile() throws IOException {
+		return Files.createTempFile(Path.of("/run"), "xide-user-cpu-", ".txt",
+				PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+	}
+
+	private List<String> timeCommand(List<String> command, Path outputFile) {
+		List<String> timed = new ArrayList<>(command.size() + 3);
+		timed.add(USER_CPU_TIME_SCRIPT.toString());
+		timed.add(outputFile.toString());
+		timed.add("--");
+		timed.addAll(command);
+		return List.copyOf(timed);
+	}
+
+	private ProcessOutcome withUserCpuTime(ProcessOutcome outcome, Path outputFile) throws IOException {
+		String measurement = Files.readString(outputFile, StandardCharsets.UTF_8).trim();
+		double seconds;
+		try {
+			seconds = Double.parseDouble(measurement);
+		}
+		catch (NumberFormatException error) {
+			throw new IOException("Invalid user CPU time reported by " + USER_CPU_TIME_SCRIPT, error);
+		}
+		if (!Double.isFinite(seconds) || seconds < 0) {
+			throw new IOException("Invalid user CPU time reported by " + USER_CPU_TIME_SCRIPT);
+		}
+		long cpuMillis = Math.round(seconds * 1_000);
+		return new ProcessOutcome(outcome.output(), outcome.exitCode(), outcome.timedOut(), outcome.truncated(),
+				cpuMillis);
+	}
+
+	private void deleteUserCpuTimeFileIfPresent(Path file) {
+		if (file == null) {
+			return;
+		}
+		try {
+			Files.deleteIfExists(file);
+		}
+		catch (IOException error) {
+			throw new UncheckedIOException("Unable to clean up user CPU time measurement", error);
 		}
 	}
 

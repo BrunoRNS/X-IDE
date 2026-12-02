@@ -7,7 +7,8 @@ package org.xide.sandbox;
  * @param exitCode process exit code, or {@code -1} when it was killed
  * @param timedOut whether the execution hit its timeout
  * @param truncated whether the output was cut at the configured byte cap
- * @param durationMs wall-clock duration in milliseconds
+ * @param durationMs user CPU time in milliseconds when measured; otherwise wall-clock
+ * time
  * @since v1.1.0
  * @author BrunoRNS
  */

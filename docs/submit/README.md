@@ -71,6 +71,9 @@ Success:
 { "output": "3\n", "time": 0.042, "timeout": false }
 ```
 
+In the Docker worker, `time` is user CPU time in seconds; compilation, waiting and system
+CPU time are excluded. The timeout remains a wall-clock limit.
+
 Timeout (`time` is `null` and the partial output is returned):
 
 ```json

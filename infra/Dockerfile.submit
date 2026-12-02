@@ -58,8 +58,9 @@ RUN java -cp '/opt/xide/lib/*' /opt/xide/InstallDebugTools.java \
 
 COPY infra/firewall/submit.sh /opt/xide/firewall.sh
 COPY infra/submit-entrypoint.sh /opt/xide/submit-entrypoint.sh
+COPY infra/worker-time.sh /opt/xide/worker-time.sh
 
-RUN chmod +x /opt/xide/firewall.sh /opt/xide/submit-entrypoint.sh \
+RUN chmod +x /opt/xide/firewall.sh /opt/xide/submit-entrypoint.sh /opt/xide/worker-time.sh \
     && mkdir -p /var/lib/xide/submit/tmp \
     && chmod -R 0777 /var/lib/xide/submit
 

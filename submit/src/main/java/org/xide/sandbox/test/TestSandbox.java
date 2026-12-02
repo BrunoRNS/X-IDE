@@ -13,7 +13,7 @@ import org.xide.sandbox.SandboxedProgram;
  * <p>
  * Compilation failures return the compiler diagnostics with {@code time = null} and
  * {@code compileError = true}. A timeout returns the partial output with {@code time =
- * null}. A normal run reports the execution time in seconds.
+ * null}. A normal Docker-worker run reports user CPU time in seconds.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -40,7 +40,7 @@ public final class TestSandbox {
 			if (!compiled.succeeded()) {
 				return new TestResult(compiled.output(), null, false, true);
 			}
-			ProcessOutcome outcome = program.execute(input, timeout, memoryMb);
+			ProcessOutcome outcome = program.executeWithUserCpuTime(input, timeout, memoryMb);
 			Double seconds = outcome.timedOut() ? null : outcome.durationMs() / 1000.0;
 			return new TestResult(outcome.output(), seconds, outcome.timedOut(), null);
 		}

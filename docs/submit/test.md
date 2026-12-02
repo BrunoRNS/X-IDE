@@ -36,8 +36,9 @@ Success:
 { "output": "...", "time": 0.042, "timeout": false }
 ```
 
-`time` is the execution time in seconds. `output` contains stdout and stderr merged in the
-order the process wrote them.
+`time` is the program's user CPU time in seconds in the Docker worker; compilation,
+waiting and system CPU time are excluded. The timeout remains a wall-clock limit.
+`output` contains stdout and stderr merged in the order the process wrote them.
 
 Timeout (`time` is `null`; the partial output is returned):
 

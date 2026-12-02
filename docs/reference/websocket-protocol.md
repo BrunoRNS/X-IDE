@@ -264,8 +264,9 @@ Response:
 { "output": "3\n", "time": 0.042, "timeout": false }
 ```
 
-`time` is the execution time in seconds and is `null` when compilation failed or the
-timeout killed the process. `compileError` appears only when compilation failed:
+`time` is user CPU time in seconds in the Docker worker; compilation, waiting and system
+CPU time are excluded. The timeout remains a wall-clock limit. `time` is `null` when
+compilation failed or the timeout killed the process. `compileError` appears only when compilation failed:
 
 ```json
 { "output": "main.cpp:3: error: ...", "time": null, "timeout": false, "compileError": true }
@@ -312,7 +313,6 @@ Start request:
 
 ```json
 {
-  "requestId": "uuid-do-servidor",
   "language": "python3",
   "fileName": "main.py",
   "code": "print(input())\n",
@@ -322,7 +322,7 @@ Start request:
 }
 ```
 
-Ack:
+The server generates the session id; students should not supply `requestId`. Ack:
 
 ```json
 { "state": "started", "requestId": "uuid-do-servidor" }
@@ -354,6 +354,9 @@ consume it. A session that never stops emits:
   "message": "Tempo limite de execução atingido sem ponto de parada"
 }
 ```
+
+Debug input is sent once when the session starts and stdin is then closed (EOF). Terminal
+events do not include a cumulative execution-time field.
 
 ### `/sandbox/status`
 
