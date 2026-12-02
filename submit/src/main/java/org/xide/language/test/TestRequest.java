@@ -7,8 +7,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * the captured output when the program finishes or the timeout expires.
  *
  * <p>
- * The request carries its own {@code timeoutMs} and {@code memoryMb}; when absent the
- * worker configuration applies.
+ * The request carries its own {@code timeoutMs} and {@code memoryMb}; when the timeout is
+ * absent, the worker applies the default scaled for the resolved language.
  *
  * @param language language id, or {@code null} to infer it from {@code fileName}
  * @param fileName source file name, or {@code null} to use the language default

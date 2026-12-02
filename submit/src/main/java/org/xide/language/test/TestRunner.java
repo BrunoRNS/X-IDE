@@ -35,8 +35,8 @@ public final class TestRunner {
 	 */
 	public TestResult run(TestRequest request) throws InterruptedException {
 		Language language = Language.resolve(request.language(), request.fileName());
-		long timeout = TimeLimit.resolve(request.timeoutMs(), config.defaultTimeoutMs(), config.maxTimeoutMs())
-			.millis();
+		long defaultTimeout = language.defaultExecutionTimeoutMs(config.defaultTimeoutMs());
+		long timeout = TimeLimit.resolve(request.timeoutMs(), defaultTimeout, config.maxTimeoutMs()).millis();
 		long compileTimeout = TimeLimit.resolve(null, config.compileTimeoutMs(), config.maxTimeoutMs()).millis();
 		int memoryMb = request.memoryOrDefault(config.memoryMb());
 		return sandbox.run(config, language, request.fileName(), request.code(), request.input(), timeout,
