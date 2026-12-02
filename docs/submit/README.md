@@ -193,7 +193,8 @@ Control payload on `/debug/control` (`resume`, `pause`, `stepOver`, `stepInto`, 
 { "connected": true, "waiting": 2, "running": 1, "capacity": 64, "roles": ["all"], "debugEnabled": true }
 ```
 
-The status request also enters the worker's single FIFO queue.
+Status is a snapshot of the worker's queue counters, roles and feature state. Reading it
+does not occupy or wait behind the execution queue.
 
 ## Python client
 
