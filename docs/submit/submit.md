@@ -1,0 +1,79 @@
+# `/submit` contract
+
+`/submit` compiles a submission once and runs every case of every subtask. The request
+and the response are JSON payloads carried by the usual `SocketMessage` frame. The route
+is protected: log in through `/ws/socket`, then send `/submit` on the same session.
+
+## Request
+
+```json
+{
+  "language": "python3",
+  "fileName": "main.py",
+  "code": "print(sum(map(int, input().split())))\n",
+  "timeoutMs": 2000,
+  "memoryMb": 128,
+  "subtasks": [
+    {
+      "timeoutMs": 1000,
+      "memoryMb": 256,
+      "cases": [
+        { "input": "1 2\n", "expectedOutput": "3\n" },
+        { "input": "10 20\n", "expectedOutput": "30\n" }
+      ]
+    },
+    {
+      "timeoutMs": 2000,
+      "memoryMb": 512,
+      "cases": [
+        { "input": "1000000 2000000\n", "expectedOutput": "3000000\n" }
+      ]
+    }
+  ]
+}
+```
+
+- `language` is the language id; when absent, it is inferred from `fileName`.
+- `timeoutMs` and `memoryMb` are the request-wide defaults. A subtask value overrides the
+  request value, which overrides the worker configuration.
+- Each subtask carries one or more `cases`, each with `input` and `expectedOutput`.
+- The source is compiled once and reused by every case. Each case runs in a new process.
+- A case passes when the program exits successfully before its timeout and the normalized
+  output equals `expectedOutput`.
+- A subtask passes only when **all** of its cases pass (the AND of the cases).
+- `passed` is the AND of every subtask.
+- An empty `subtasks` list, or a subtask without `cases`, is rejected with an error.
+
+## Response
+
+```json
+{ "subtasks": [true, false], "passed": false }
+```
+
+`subtasks` has one boolean per requested subtask, in request order. `passed` is `true`
+only when every subtask passed. No time or timing field is returned: the response only
+reports pass/fail per subtask and overall. A compilation failure fails every subtask.
+
+## Example
+
+```json
+{
+  "language": "python3",
+  "fileName": "main.py",
+  "code": "print(sum(map(int, input().split())))\n",
+  "timeoutMs": 2000,
+  "memoryMb": 128,
+  "subtasks": [
+    { "cases": [{ "input": "1 2\n", "expectedOutput": "3\n" }] },
+    { "cases": [{ "input": "1 2\n", "expectedOutput": "4\n" }] }
+  ]
+}
+```
+
+The first subtask passes and the second fails, so the response is:
+
+```json
+{ "subtasks": [true, false], "passed": false }
+```
+
+`python3 scripts/verify-submit.py` runs exactly this check against a running stack.
