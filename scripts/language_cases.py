@@ -217,7 +217,7 @@ LANGUAGES: dict[str, dict] = {
             "if(((i*31+j*17)&1)===0)c++;console.log(c);\n"
         ),
         "n_linear": 1_000_000,
-        "n_quadratic": 15_000,
+        "n_quadratic": 25_000,
     },
     "python3": {
         "file": "main.py",
