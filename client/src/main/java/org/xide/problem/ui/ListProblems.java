@@ -1,7 +1,7 @@
 package org.xide.problem.ui;
 
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.beans.PropertyChangeListener;
 
 import javax.swing.DefaultListModel;
@@ -9,6 +9,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 
@@ -17,8 +18,8 @@ import org.xide.problem.service.ProblemPdfService;
 import org.xide.problem.service.ProblemService;
 
 /**
- * Lists the competition problems using only their titles. The PDF is downloaded and
- * cached by {@link ProblemPdfService} when the student opens a problem.
+ * Shows the competition problems on the left and the selected problem's PDF on the right,
+ * so the countdown stays visible above both.
  *
  * @since v1.0.0
  * @author LuisOtavio13
@@ -29,15 +30,11 @@ public class ListProblems extends JPanel {
 
 	private final PropertyChangeListener listener;
 
-	private final CardLayout cardLayout = new CardLayout();
-
-	private final JPanel cardPanel = new JPanel(cardLayout);
-
-	private final ProblemDetails detailsPanel = new ProblemDetails();
-
 	private final DefaultListModel<ProblemDTO> model = new DefaultListModel<>();
 
 	private final JList<ProblemDTO> list = new JList<>(model);
+
+	private final ProblemDetails detailsPanel = new ProblemDetails();
 
 	private final JButton backButton = new JButton("Back to problems");
 
@@ -46,14 +43,6 @@ public class ListProblems extends JPanel {
 	public ListProblems() {
 		super(new BorderLayout(0, 12));
 		setOpaque(false);
-
-		cardPanel.add(list, "list");
-		cardPanel.add(detailsPanel, "details");
-		add(cardPanel, BorderLayout.CENTER);
-
-		backButton.setVisible(false);
-		backButton.addActionListener(event -> showList());
-		add(backButton, BorderLayout.SOUTH);
 
 		list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		list.setVisibleRowCount(10);
@@ -75,6 +64,7 @@ public class ListProblems extends JPanel {
 
 			return label;
 		});
+
 		list.addListSelectionListener(event -> {
 			if (!event.getValueIsAdjusting()) {
 				ProblemDTO selected = list.getSelectedValue();
@@ -83,7 +73,16 @@ public class ListProblems extends JPanel {
 				}
 			}
 		});
-		cardLayout.show(cardPanel, "list");
+
+		JScrollPane listScroll = new JScrollPane(list);
+		listScroll.setPreferredSize(new Dimension(240, 0));
+		add(listScroll, BorderLayout.WEST);
+
+		add(detailsPanel, BorderLayout.CENTER);
+
+		backButton.setVisible(false);
+		backButton.addActionListener(event -> showList());
+		add(backButton, BorderLayout.SOUTH);
 
 		listener = event -> SwingUtilities.invokeLater(this::renderProblems);
 		ProblemService.addListener(listener);
@@ -95,7 +94,6 @@ public class ListProblems extends JPanel {
 
 		backButton.setVisible(true);
 		detailsPanel.setLoading(problem.title());
-		cardLayout.show(cardPanel, "details");
 
 		ProblemPdfService.load(problem, data -> {
 			if (version == loadVersion) {
@@ -111,7 +109,7 @@ public class ListProblems extends JPanel {
 	private void showList() {
 		loadVersion++;
 		list.clearSelection();
-		cardLayout.show(cardPanel, "list");
+		detailsPanel.reset();
 		backButton.setVisible(false);
 	}
 

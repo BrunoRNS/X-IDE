@@ -58,9 +58,16 @@ public class ProblemDetails extends JPanel {
 		title.setText(problemTitle);
 		status.setText("Loading problem...");
 		cardLayout.show(cards, STATUS);
+		validate();
 	}
 
-	/** Shows a download or rendering failure. */
+	/** Resets the panel to its initial, empty state. */
+	public void reset() {
+		title.setText("");
+		status.setText("Select a problem");
+		cardLayout.show(cards, STATUS);
+	}
+
 	public void setError(String problemTitle, String message) {
 		title.setText(problemTitle);
 		status.setText("<html><center>Could not load the problem PDF.<br>" + escapeHtml(message) + "</center></html>");
@@ -77,6 +84,7 @@ public class ProblemDetails extends JPanel {
 		title.setText(problemTitle);
 		try {
 			SwingController viewer = ensureViewer();
+			validate();
 			if (viewer.getDocumentViewController().getDocument() != null) {
 				viewer.closeDocument();
 			}
