@@ -20,7 +20,8 @@ public final class Problems extends JPanel {
 
 	public Problems() {
 		super(new BorderLayout());
-		add(new StartCompetition(), BorderLayout.NORTH);
+
+		add(new StartCompetition(), BorderLayout.CENTER);
 
 		try {
 			WebSocketClient.getInstance().sendRequest("/competition/time-to-start", (String) null);

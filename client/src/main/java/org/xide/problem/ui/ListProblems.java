@@ -5,7 +5,6 @@ import java.awt.Dimension;
 import java.beans.PropertyChangeListener;
 
 import javax.swing.DefaultListModel;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -35,8 +34,6 @@ public class ListProblems extends JPanel {
 	private final JList<ProblemDTO> list = new JList<>(model);
 
 	private final ProblemDetails detailsPanel = new ProblemDetails();
-
-	private final JButton backButton = new JButton("Back to problems");
 
 	private long loadVersion;
 
@@ -80,10 +77,6 @@ public class ListProblems extends JPanel {
 
 		add(detailsPanel, BorderLayout.CENTER);
 
-		backButton.setVisible(false);
-		backButton.addActionListener(event -> showList());
-		add(backButton, BorderLayout.SOUTH);
-
 		listener = event -> SwingUtilities.invokeLater(this::renderProblems);
 		ProblemService.addListener(listener);
 		renderProblems();
@@ -92,7 +85,6 @@ public class ListProblems extends JPanel {
 	private void showProblem(ProblemDTO problem) {
 		long version = ++loadVersion;
 
-		backButton.setVisible(true);
 		detailsPanel.setLoading(problem.title());
 
 		ProblemPdfService.load(problem, data -> {
@@ -104,13 +96,6 @@ public class ListProblems extends JPanel {
 				detailsPanel.setError(problem.title(), errorMessage(error));
 			}
 		});
-	}
-
-	private void showList() {
-		loadVersion++;
-		list.clearSelection();
-		detailsPanel.reset();
-		backButton.setVisible(false);
 	}
 
 	private void renderProblems() {

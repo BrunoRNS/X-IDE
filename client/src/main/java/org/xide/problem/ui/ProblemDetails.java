@@ -2,14 +2,16 @@ package org.xide.problem.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.FlowLayout;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToolBar;
 import javax.swing.SwingConstants;
 
-import org.icepdf.ri.common.MyAnnotationCallback;
 import org.icepdf.ri.common.SwingController;
 import org.icepdf.ri.common.SwingViewBuilder;
+import org.icepdf.ri.util.ViewerPropertiesManager;
 
 /**
  * Renders the selected competition problem PDF, showing loading and error states while
@@ -89,6 +91,9 @@ public class ProblemDetails extends JPanel {
 				viewer.closeDocument();
 			}
 			viewer.openDocument(problemData, 0, problemData.length, problemTitle, null);
+
+			viewer.setToolBarVisible(true);
+			viewer.setUtilityPaneVisible(false);
 			cardLayout.show(cards, VIEWER);
 		}
 		catch (RuntimeException e) {
@@ -110,10 +115,37 @@ public class ProblemDetails extends JPanel {
 			return current;
 		}
 		current = new SwingController();
-		SwingViewBuilder factory = new SwingViewBuilder(current);
+
+		ViewerPropertiesManager properties = ViewerPropertiesManager.getInstance();
+		properties.setBoolean(ViewerPropertiesManager.PROPERTY_SHOW_STATUSBAR, false);
+
+		SwingViewBuilder factory = new SwingViewBuilder(current, properties) {
+			@Override
+			public JToolBar buildCompleteToolBar(boolean embeddableComponent) {
+				JToolBar toolbar = new JToolBar();
+				toolbar.setLayout(new FlowLayout(FlowLayout.LEFT, 4, 2));
+				toolbar.setFloatable(false);
+
+				JToolBar pageNav = buildPageNavigationToolBar();
+				if (pageNav != null) {
+					toolbar.add(pageNav);
+				}
+
+				JToolBar zoom = buildZoomToolBar();
+				if (zoom != null) {
+					toolbar.add(zoom);
+				}
+
+				return toolbar;
+			}
+		};
+
 		JPanel viewerComponentPanel = factory.buildViewerPanel();
-		current.getDocumentViewController()
-			.setAnnotationCallback(new MyAnnotationCallback(current.getDocumentViewController()));
+
+		viewerComponentPanel.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).clear();
+
+		current.setUtilityPaneVisible(false);
+
 		cards.add(viewerComponentPanel, VIEWER);
 		controller = current;
 		return current;
