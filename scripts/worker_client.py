@@ -50,7 +50,7 @@ def tls_context() -> ssl.SSLContext:
 def connect():
     """Opens the student WebSocket; use it as an async context manager."""
 
-    return websockets.connect(URL, ssl=tls_context(), max_size=4 * 1024 * 1024)
+    return websockets.connect(URL, ssl=tls_context(), max_size=4 * 1024 * 1024, ping_interval=None)
 
 
 async def receive(ws, deadline: float):
