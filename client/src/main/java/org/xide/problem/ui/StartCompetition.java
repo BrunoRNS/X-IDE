@@ -10,7 +10,9 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import org.xide.client.sockets.WebSocketClient;
 import org.xide.problem.service.CompetitionService;
+import org.xide.problem.service.ProblemService;
 import org.xide.ui.Container;
 import org.xide.ui.PrimaryButton;
 
@@ -44,28 +46,43 @@ public class StartCompetition extends JPanel {
 
 	private final PropertyChangeListener listener;
 
+	private final PropertyChangeListener problemsListener;
+
+	private final Timer problemsTimeout;
+
 	private long deadline;
 
+	private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+
+	private ListProblems listProblems;
+
 	private long endDeadline;
+
+	private boolean waitingForProblems;
+
+	private boolean canStart;
 
 	public StartCompetition() {
 		super(new BorderLayout(0, 16));
 		setOpaque(false);
 
-		add(message, BorderLayout.CENTER);
-
-		JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 		actions.setOpaque(false);
 		actions.add(button);
+		add(message, BorderLayout.NORTH);
 		add(actions, BorderLayout.SOUTH);
 
-		timer = new Timer(1000, event -> {
-			updateCountdowns();
-		});
+		timer = new Timer(1000, event -> updateCountdowns());
+
+		problemsTimeout = new Timer(5_000, event -> onProblemsTimeout());
+		problemsTimeout.setRepeats(false);
 
 		listener = event -> SwingUtilities.invokeLater(this::refreshDeadlines);
+		problemsListener = event -> SwingUtilities.invokeLater(this::showProblems);
 
 		CompetitionService.addListener(listener);
+		ProblemService.addListener(problemsListener);
+
+		configureButton();
 		refreshDeadlines();
 	}
 
@@ -75,10 +92,10 @@ public class StartCompetition extends JPanel {
 		long start = CompetitionService.getCompetitionTime();
 		long end = CompetitionService.getCompetitionEndTime();
 
-		deadline = start > 0 ? now + start * 1_000_000_000L : 0;
-		endDeadline = end > 0 ? now + end * 1_000_000_000L : 0;
+		deadline = start >= 0 ? now + start * 1_000_000_000L : -1;
+		endDeadline = end >= 0 ? now + end * 1_000_000_000L : -1;
 
-		if (deadline > 0 || endDeadline > 0) {
+		if (listProblems == null && (deadline > 0 || endDeadline > 0)) {
 			timer.start();
 		}
 
@@ -88,9 +105,9 @@ public class StartCompetition extends JPanel {
 	private void updateCountdowns() {
 		long now = System.nanoTime();
 
-		long startRemaining = deadline > 0 ? remainingSeconds(deadline, now) : -1;
+		long startRemaining = deadline >= 0 ? remainingSeconds(deadline, now) : -1;
 
-		long endRemaining = endDeadline > 0 ? remainingSeconds(endDeadline, now) : -1;
+		long endRemaining = endDeadline >= 0 ? remainingSeconds(endDeadline, now) : -1;
 
 		if (startRemaining < 0 && endRemaining < 0) {
 			render(NOT_CONFIGURED_MESSAGE, false);
@@ -114,9 +131,10 @@ public class StartCompetition extends JPanel {
 		}
 	}
 
-	private void render(String markdown, boolean enabled) {
+	private void render(String markdown, boolean canStartNow) {
 		message.setMarkdown(markdown);
-		button.setEnabled(enabled);
+		canStart = canStartNow;
+		button.setEnabled(canStartNow && !waitingForProblems && listProblems == null);
 	}
 
 	static String formatDuration(long totalSeconds) {
@@ -137,7 +155,70 @@ public class StartCompetition extends JPanel {
 
 	public void dispose() {
 		timer.stop();
+		problemsTimeout.stop();
 		CompetitionService.removeListener(listener);
+		ProblemService.removeListener(problemsListener);
+		if (listProblems != null) {
+			listProblems.dispose();
+		}
+	}
+
+	private void configureButton() {
+		button.addActionListener(event -> requestProblems());
+	}
+
+	private void requestProblems() {
+		if (waitingForProblems || listProblems != null) {
+			return;
+		}
+
+		waitingForProblems = true;
+		button.setEnabled(false);
+
+		if (!ProblemService.getProblems().isEmpty()) {
+			showProblems();
+			return;
+		}
+
+		try {
+			WebSocketClient.getInstance().sendRequest("/competition/problem/list", (String) null);
+			problemsTimeout.restart();
+		}
+		catch (Exception e) {
+			waitingForProblems = false;
+			button.setEnabled(canStart);
+			e.printStackTrace();
+		}
+	}
+
+	private void showProblems() {
+		if (!waitingForProblems || listProblems != null || ProblemService.getProblems().isEmpty()) {
+			return;
+		}
+
+		waitingForProblems = false;
+		problemsTimeout.stop();
+		timer.stop();
+
+		listProblems = new ListProblems();
+		add(listProblems, BorderLayout.CENTER);
+		actions.setVisible(false);
+
+		revalidate();
+		repaint();
+	}
+
+	private void onProblemsTimeout() {
+		if (!waitingForProblems) {
+			return;
+		}
+
+		waitingForProblems = false;
+		render("""
+				## Problems unavailable
+
+				The problem list could not be loaded. Check the connection and try again.
+				""", canStart);
 	}
 
 }
