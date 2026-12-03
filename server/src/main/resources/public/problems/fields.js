@@ -34,9 +34,9 @@ export function addLangLimit(primary = false) {
         </select>
 
         <div class="flex items-center gap-1">
-            <input type="number" name="langLimits[time]" min="1" max="60" required placeholder="1"
-                class="w-16 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-red-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
-            <span class="text-xs text-zinc-500 dark:text-zinc-400">s</span>
+            <input type="number" name="langLimits[time]" min="1000" max="60000" step="100" required placeholder="1000"
+                class="w-24 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-red-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+            <span class="text-xs text-zinc-500 dark:text-zinc-400">ms</span>
         </div>
 
         <button type="button" onclick="this.closest('.lang-limit').remove()"

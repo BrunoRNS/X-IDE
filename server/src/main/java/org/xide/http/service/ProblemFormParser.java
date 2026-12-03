@@ -73,17 +73,20 @@ public final class ProblemFormParser {
 		for (int i = 0; i < languages.size(); i++) {
 			Lang language = Lang.fromDatabase(languages.get(i));
 			String rawTime = i < times.size() ? trim(times.get(i)) : "";
-			double seconds;
+			double milliseconds;
 			try {
-				seconds = Double.parseDouble(rawTime);
+				milliseconds = Double.parseDouble(rawTime);
 			}
 			catch (NumberFormatException e) {
 				throw new IllegalArgumentException("Invalid time limit for " + language + ".");
 			}
-			if (seconds < 1 || seconds > 60) {
-				throw new IllegalArgumentException("Time limits must be between 1 and 60 seconds.");
+			if (milliseconds < 1000 || milliseconds > 60000) {
+				throw new IllegalArgumentException("Time limits must be between 1000 and 60000 milliseconds.");
 			}
-			limits.add(new Limits(language, seconds * 1000));
+			if (milliseconds % 100 != 0) {
+				throw new IllegalArgumentException("Time limits must be multiples of 100 milliseconds.");
+			}
+			limits.add(new Limits(language, milliseconds));
 		}
 		return limits;
 	}

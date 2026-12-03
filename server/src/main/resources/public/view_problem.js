@@ -100,9 +100,9 @@
     }
 
     function formatLimit(timeMs) {
-        const seconds = Number(timeMs) / 1000;
-        if (!Number.isFinite(seconds)) return '—';
-        return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
+        const milliseconds = Number(timeMs);
+        if (!Number.isFinite(milliseconds)) return '—';
+        return `${Number.isInteger(milliseconds) ? milliseconds : milliseconds.toFixed(1)}ms`;
     }
 
     function createElement(tag, className, text) {
