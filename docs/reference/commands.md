@@ -43,7 +43,7 @@ Complete reference for all Makefile commands.
 |---------|-------------|
 | `make configure` | Creates `.env` from `.env.example` if `.env` does not exist; does not overwrite existing file |
 | `make run-server` | Normal run: configures environment, builds the `full-server` image without cache (resources baked in), starts Compose stack in foreground (Ctrl+C stops it). Template/static edits require a rebuild. Web UI at `https://<server-ip>:8443/` |
-| `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack plus `infra/compose.dev.yaml`; builds with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and Thymeleaf cache disabled for hot reload. Also sets `XIDE_SEED_DEMO_DATA=true`. Java changes still need a rebuild |
+| `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack plus `infra/compose.dev.yaml` and the submit worker; builds with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and Thymeleaf cache disabled for hot reload. Also sets `XIDE_SEED_DEMO_DATA=true` and generates `SUBMIT_WORKER_TOKEN` in `.env` when it is missing or still the example placeholder, so server and worker always share one. Java changes still need a rebuild |
 | `make run-model` | Starts Ollama in CPU mode and downloads `qwen2.5-coder:3b` (about 2 GB on first run). API at `http://localhost:11434`. Integration with X-IDE is via WebSocket through Tyrus server. |
 | `make stop-server` | Stops and removes the Compose stack services |
 | `make server-logs` | Follows the Compose services' logs |

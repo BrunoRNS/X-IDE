@@ -49,6 +49,12 @@ jobs:
       - name: Validate worker formatting
         run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am validate
 
+      # The Maven build validates Spring Java Format only; keep the repository-wide
+      # line-ending and import-order rules enforced here as well.
+      - name: Check line endings and import order
+        run: make line-endings-check imports-check
+
+
       - name: Run worker tests
         run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am test
 

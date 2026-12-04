@@ -33,7 +33,7 @@ public record TestRequest(String language, String fileName, String code, String 
 	 * @return the request timeout, or the fallback
 	 */
 	public long timeoutOrDefault(long fallback) {
-		return timeoutMs == null || timeoutMs <= 0 ? fallback : timeoutMs;
+		return orDefault(timeoutMs, fallback);
 	}
 
 	/**
@@ -42,7 +42,11 @@ public record TestRequest(String language, String fileName, String code, String 
 	 * @return the request memory, or the fallback
 	 */
 	public int memoryOrDefault(int fallback) {
-		return memoryMb == null || memoryMb <= 0 ? fallback : memoryMb;
+		return orDefault(memoryMb, fallback);
+	}
+
+	private <T> T orDefault(T value, T fallback) {
+		return value == null ? fallback : value;
 	}
 
 }

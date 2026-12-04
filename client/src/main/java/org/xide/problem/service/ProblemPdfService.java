@@ -139,6 +139,9 @@ public final class ProblemPdfService {
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+		catch (GeneralSecurityException e) {
+			throw new IllegalStateException("Could not download problem " + id + ": TLS error", e);
+		}
 		catch (Exception e) {
 			throw new IllegalStateException("Could not download problem " + id, e);
 		}

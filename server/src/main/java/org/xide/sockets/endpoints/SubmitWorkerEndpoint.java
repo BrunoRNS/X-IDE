@@ -1,5 +1,6 @@
 package org.xide.sockets.endpoints;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -36,8 +37,9 @@ public final class SubmitWorkerEndpoint {
 
 	@OnOpen
 	public void onOpen(Session session) {
-		if (!tokenMatches(session)) {
-			close(session, "Invalid submit worker token");
+		String problem = tokenProblem(session);
+		if (problem != null) {
+			close(session, problem);
 			return;
 		}
 		if (!SubmitWorkers.register(session)) {
@@ -97,27 +99,28 @@ public final class SubmitWorkerEndpoint {
 	 * development; otherwise an unconfigured token would silently reduce authentication
 	 * to IP pinning.
 	 * @param session worker session
-	 * @return {@code true} when the request presents the configured token
+	 * @return reason to reject the handshake, or {@code null} when it may proceed
 	 */
-	private static boolean tokenMatches(Session session) {
+	private static String tokenProblem(Session session) {
 		String expected = env("SUBMIT_WORKER_TOKEN");
 		if (expected == null || expected.isBlank()) {
-			boolean allowUntokened = Boolean.parseBoolean(env("SUBMIT_ALLOW_UNTOKENED_WORKER"));
-			if (!allowUntokened) {
-				LOGGER.warning("Rejecting submit worker: SUBMIT_WORKER_TOKEN is not configured");
+			if (Boolean.parseBoolean(env("SUBMIT_ALLOW_UNTOKENED_WORKER"))) {
+				return null;
 			}
-			return allowUntokened;
+			LOGGER.warning("Rejecting submit worker: no submit worker token is registered");
+			return "No submit worker token registered on the server";
 		}
+
 		List<String> provided = session.getRequestParameterMap().get("token");
-		if (provided == null) {
-			return false;
-		}
-		for (String value : provided) {
-			if (expected.equals(value)) {
-				return true;
+		if (provided != null) {
+			for (String value : provided) {
+				if (expected.equals(value)) {
+					return null;
+				}
 			}
 		}
-		return false;
+
+		return "Submit worker token does not match the server";
 	}
 
 	private static String env(String name) {
@@ -138,8 +141,11 @@ public final class SubmitWorkerEndpoint {
 		try {
 			session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, reason));
 		}
+		catch (IOException ignored) {
+			LOGGER.fine(() -> "Failed to close submit worker session: " + ignored.getMessage());
+		}
 		catch (Exception ignored) {
-			return;
+			LOGGER.fine(() -> "Failed to close submit worker session: " + ignored.getMessage());
 		}
 	}
 

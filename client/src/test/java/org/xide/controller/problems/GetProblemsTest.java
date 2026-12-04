@@ -23,6 +23,7 @@ import org.xide.sockets.annotations.WebSocketRouter;
 class GetProblemsTest {
 
 	@AfterEach
+	@SuppressWarnings("unused")
 	void resetState() {
 		CompetitionService.setCompetitionTime(-1);
 		ProblemService.setProblems(List.of());

@@ -18,6 +18,7 @@ import org.xide.sockets.SubmitWorkers;
 class DebugClientsTest {
 
 	@AfterEach
+	@SuppressWarnings("unused")
 	void reset() {
 		DebugClients.reset();
 	}

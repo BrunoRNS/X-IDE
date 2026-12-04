@@ -2,7 +2,7 @@ x-worker-environment: &worker-environment
   SUBMIT_SERVER_URL: ${SUBMIT_SERVER_URL:-wss://full-server:8443/ws/submit}
   SUBMIT_SERVER_IP: ${SUBMIT_SERVER_IP:-172.20.0.10}
   SUBMIT_SERVER_PORT: ${SUBMIT_SERVER_PORT:-8443}
-  SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in the root .env file}
+  SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?No submit worker token registered - set SUBMIT_WORKER_TOKEN in .env (make run-dev-server generates one automatically)}
   SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
   SUBMIT_TLS_CERT: ${SUBMIT_TLS_CERT:-/etc/nginx/certs/server.crt}
   SUBMIT_NSJAIL_PATH: ${SUBMIT_NSJAIL_PATH:-/usr/sbin/nsjail}
@@ -62,17 +62,19 @@ services:
       TLS_HOST: ${TLS_HOST:-localhost}
       TLS_HOST_AUTO: ${TLS_HOST_AUTO:-}
       HTTPS_PORT: ${HTTPS_PORT:-8443}
+      CLASSROOM_PORT_RANGE: ${CLASSROOM_PORT_RANGE:-8083-8102}
+      DEV_MODE: ${DEV_MODE:-1}
       DB_HOST: mysql
       DB_PORT: "3306"
       DB_NAME: ${DB_NAME:?Set DB_NAME in the root .env file}
       DB_USER: ${DB_USER:?Set DB_USER in the root .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
-      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in the root .env file}
+      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?No submit worker token registered - set SUBMIT_WORKER_TOKEN in .env (make run-dev-server generates one automatically)}
       SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
       xide-network: {}
       submit-network:
-        ipv4_address: 172.20.0.10
+        ipv4_address: ${SUBMIT_SERVER_IP:-172.20.0.10}
     depends_on:
       mysql:
         condition: service_healthy
@@ -100,7 +102,8 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     ports:
-      - "127.0.0.1:3306:3306"
+      # DB_PORT changes only the host side, so a busy 3306 can be mapped to 3307.
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
@@ -198,6 +201,8 @@ networks:
   xide-network:
     external: true
   submit-network:
+    # Change together with SUBMIT_SERVER_IP when this subnet overlaps another
+    # Docker network or the host LAN.
     ipam:
       config:
-        - subnet: 172.20.0.0/24
+        - subnet: ${SUBMIT_NETWORK_SUBNET:-172.20.0.0/24}

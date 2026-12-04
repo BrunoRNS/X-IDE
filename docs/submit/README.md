@@ -50,7 +50,7 @@ stdout/stderr when the program ends or the timeout expires.
 
 If `timeoutMs` is omitted, the worker scales `SUBMIT_DEFAULT_TIMEOUT_MS` by language:
 C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python use 2×, Groovy uses 3× and Kotlin uses
-4×. The default base is 2000 ms; the configured maximum still caps the result.
+4×. The default base is 5000 ms; the configured maximum still caps the result.
 
 Request payload:
 
@@ -366,8 +366,11 @@ runs inside the image with `--network none`: its fake server and the worker both
 container loopback, and the egress firewall is applied only by the image entrypoint, never
 by the test harness.
 
-Inside the container the worker runs as root only to create namespaces; every executed
-program runs as UID/GID 65534 under `nsjail` (both outside and inside the user namespace,
+On the host, Docker Compose runs the worker without `sudo`: the compose files grant the
+container `NET_ADMIN` (firewall) and `SYS_ADMIN` (namespaces) plus
+`seccomp=unconfined`/`apparmor=unconfined`, and the worker joins only the isolated
+`submit-network`. Inside the container the worker runs as root only to create namespaces;
+every executed program runs as UID/GID 65534 under `nsjail` (both outside and inside the user namespace,
 so `RLIMIT_NPROC` is enforced). The execute profile has no external network. The container
 firewall additionally allows only `SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT` and Docker DNS.
 All SIMPLE-IDE debug adapters and the JDT language server are installed at image build

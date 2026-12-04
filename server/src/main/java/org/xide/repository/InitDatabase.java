@@ -3,6 +3,7 @@ package org.xide.repository;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.Objects;
 
 import org.xide.models.Code;
 import org.xide.models.Example;
@@ -63,7 +64,7 @@ public class InitDatabase {
 	}
 
 	public void configureDevMode() {
-		if ("1".equals(EnvRead.get("DEV_MODE"))) {
+		if ("1".equals(Objects.requireNonNullElse(EnvRead.get("DEV_MODE"), "0").trim())) {
 			seedDemoDataIfNeeded();
 		}
 	}

@@ -55,7 +55,10 @@ Nginx serves as the single entry point for all external traffic:
 - **Request Routing**:
   - `/` and static assets → Javalin (port 8081)
   - `/ws/` → Tyrus WebSocket (port 8082)
-  - `/classroom/<port>/` → Static file server (ports 8083-8102)
+
+Hosted classroom folders are not proxied by Nginx: each room runs its own embedded
+HTTPS static file server on a published port (8083-8102 by default) and reuses the
+edge certificate, exported as a PKCS#12 keystore for the JVM.
 - **Security Headers**: Adds HSTS, X-Frame-Options, CSP headers
 - **WebSocket Upgrade**: Properly handles Connection: Upgrade for WebSocket connections
 
@@ -267,13 +270,13 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant Browser
-    participant Nginx
-    participant StaticServer
+    participant ClassroomServer as Classroom server (:8083)
+    participant Disk
     
-    Browser->>Nginx: HTTP GET /classroom/8083/file.pdf
-    Nginx->>StaticServer: HTTP GET /file.pdf
-    StaticServer-->>Nginx: File content
-    Nginx-->>Browser: File content
+    Browser->>ClassroomServer: HTTPS GET /file.pdf
+    ClassroomServer->>Disk: read file
+    Disk-->>ClassroomServer: file content
+    ClassroomServer-->>Browser: file content
 ```
 
 ## Security Boundaries
@@ -330,7 +333,9 @@ make run-dev-server
 - Bind-mounts `server/src/main/resources` into the container and sets
   `XIDE_DEV_RESOURCES`, so templates/static assets are read from the working tree
 - Thymeleaf cache disabled for those files; changes visible on browser refresh
-- Also sets `XIDE_SEED_DEMO_DATA=true`
+- Also sets `XIDE_SEED_DEMO_DATA=true`; the demo user is only created when
+  `DEV_MODE=1` (default in `.env.example`). Set `DEV_MODE=0` in `.env` to keep the
+  seed flag but skip the demo user entirely
 - Builds the image with cache
 - Java source changes require a rebuild: `make package-server`, then rebuild the
   `full-server` image and restart

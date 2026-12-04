@@ -46,7 +46,7 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 - An empty `subtasks` list, or a subtask without `cases`, is rejected with an error.
 
 When no timeout is supplied, the worker scales its `SUBMIT_DEFAULT_TIMEOUT_MS` base
-(2000 ms by default): C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python 2×, Groovy 3× and
+(5000 ms by default): C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python 2×, Groovy 3× and
 Kotlin 4×.
 
 ## Response

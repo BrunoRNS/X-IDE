@@ -1,5 +1,6 @@
 package org.xide.sockets;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
@@ -182,8 +183,8 @@ public final class SubmitWorkers {
 		}
 		catch (ExecutionException error) {
 			drop(requestId, pending);
-			throw new IllegalStateException(
-					error.getCause() == null ? error.getMessage() : error.getCause().getMessage(), error.getCause());
+			Throwable cause = error.getCause();
+			throw new IllegalStateException(cause == null ? error.getMessage() : cause.getMessage(), cause);
 		}
 		catch (Exception error) {
 			drop(requestId, pending);
@@ -366,8 +367,11 @@ public final class SubmitWorkers {
 		try {
 			session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, reason));
 		}
+		catch (IOException ignored) {
+			LOGGER.fine(() -> "Failed to close submit worker session: " + ignored.getMessage());
+		}
 		catch (Exception ignored) {
-			return;
+			LOGGER.fine(() -> "Failed to close submit worker session: " + ignored.getMessage());
 		}
 	}
 
