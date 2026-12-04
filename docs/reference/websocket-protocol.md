@@ -113,6 +113,32 @@ Returns the last pong recorded from a client.
 }
 ```
 
+### Competition Routes
+
+#### `/competition/time-to-start`
+Returns the number of seconds until the competition starts, `-1` when no start date is
+configured, or `0` once the start time has passed.
+
+#### `/competition/time-to-end`
+Returns the number of seconds until the competition ends, `-1` when no end date is
+configured, or `0` once the end time has passed.
+
+#### `/competition/problem/list`
+Requires a logged-in session and a competition that has already started. Returns only the
+problem ids and titles:
+
+```json
+[
+  { "id": 1, "title": "Sum" },
+  { "id": 2, "title": "Shortest Path" }
+]
+```
+
+PDF bytes are not sent over the WebSocket. Download them on demand from
+`GET /competition/problems/{id}/pdf` (`application/pdf`). That endpoint also requires a
+started competition and only serves problems that belong to it. Clients should cache the
+downloaded PDFs and fetch each one only when the student opens it.
+
 ## Client Implementation
 
 ### Java Client (common module)
@@ -189,6 +215,23 @@ public class SandboxController {
 `@WebSocketController` marks a scanned class, `@WebSocketRoute` maps a path and
 `protectedRoute = true` requires a logged-in session. Handlers may return any object; the
 router converts it to JSON and wraps it in a response frame.
+
+### Binding a DTO
+
+Annotate a handler parameter with `@SocketBody` to deserialize the whole message payload
+into a record or POJO:
+
+```java
+public record LoginRequest(String email, String password) {
+}
+
+@WebSocketRoute("/auth/login")
+public String login(@SocketBody LoginRequest request) {
+    return request.email();
+}
+```
+
+Use `@SocketParam("field")` instead when the handler only needs one field of the payload.
 
 ## Testing WebSocket Routes
 

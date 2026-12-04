@@ -1,6 +1,7 @@
 package org.xide.sockets.controllers.competition;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.xide.models.Problem;
 import org.xide.states.CompetitionState;
 
 /**
@@ -74,6 +76,31 @@ class CompetitionSocketControllerTest {
 		CompetitionState.setEndDate(LocalDateTime.now().minusSeconds(60));
 
 		assertEquals(0L, controller.timeToEnd(null));
+	}
+
+	@Test
+	void listProblemsReturnsTheIdsAndTitlesOfTheCompetitionProblems() {
+		Problem first = new Problem();
+		first.setId(1L);
+		first.setTitle("Sum");
+		Problem second = new Problem();
+		second.setId(2L);
+		second.setTitle("Shortest Path");
+		CompetitionState.setProblems(List.of(first, second));
+		CompetitionState.setItStarted(true);
+
+		CompetitionSocketController.ProblemSummaryDto[] problems = controller.listProblems(null);
+
+		assertEquals(2, problems.length);
+		assertEquals(1L, problems[0].id());
+		assertEquals("Sum", problems[0].title());
+		assertEquals(2L, problems[1].id());
+		assertEquals("Shortest Path", problems[1].title());
+	}
+
+	@Test
+	void listProblemsReturnsAnEmptyArrayWhenNoCompetitionWasStarted() {
+		assertEquals(0, controller.listProblems(null).length);
 	}
 
 	private static void reset() {

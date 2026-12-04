@@ -371,6 +371,10 @@ public final class SubmitWorkers {
 		}
 	}
 
+	public static Map<String, Object> getLastStatus() {
+		return lastStatus;
+	}
+
 	/**
 	 * One in-flight worker call.
 	 *
