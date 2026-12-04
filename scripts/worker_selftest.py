@@ -234,6 +234,21 @@ async def run_submit_suite(server: FakeServer) -> None:
     print(f"ok   /submit expected output for {len(cases.LANGUAGES)} languages")
 
     for language in cases.LANGUAGES:
+        io_payload, expected = cases.io_case(language)
+        submission = cases.submit_payload(language, [{
+            "cases": [{
+                "input": io_payload["input"],
+                "expectedOutput": expected,
+            }],
+        }])
+        submission["code"] = io_payload["code"]
+        result = await server.request("/submit", submission)
+        check(result.get("subtasks") == [True], f"/submit {language} input/print: {result}")
+        check(result.get("passed") is True, f"/submit {language} input/print passed: {result}")
+        check("time" not in result, f"/submit {language} input/print time: {result}")
+    print(f"ok   /submit input/print for {len(cases.LANGUAGES)} languages")
+
+    for language in cases.LANGUAGES:
         linear_payload, linear_expected, _ = cases.timing_case(language, quadratic=False)
         quadratic_payload, quadratic_expected, _ = cases.timing_case(language, quadratic=True)
         linear = cases.submit_payload(language, [
@@ -281,6 +296,34 @@ async def run_debug_suite(server: FakeServer, timeout: float) -> None:
               f"/debug {language} terminal: {terminal}")
         check("time" not in terminal[0], f"/debug {language} must not report total time: {terminal[0]}")
         print(f"ok   /debug {language} output and termination")
+
+    for language in cases.DEBUGGABLE:
+        sample = cases.IO_SAMPLES[language]
+        request_id = str(uuid.uuid4())
+        queue: asyncio.Queue = asyncio.Queue()
+        server.events[request_id] = queue
+        try:
+            ack = await server.request("/debug", {
+                "requestId": request_id,
+                "language": language,
+                "fileName": cases.LANGUAGES[language]["file"],
+                "code": sample["code"],
+                "input": sample["input"],
+                "breakpoints": [sample["breakpoint"]],
+            }, timeout=60)
+            check(ack.get("state") == "started", f"/debug {language} input/print ack: {ack}")
+            events = await collect_events(server, request_id, queue, timeout)
+        finally:
+            server.events.pop(request_id, None)
+        output = "\n".join(event.get("output", "") for event in events if event.get("state") == "output")
+        terminal = [event for event in events if event.get("terminal")]
+        check(sample["output"].strip() in output,
+              f"/debug {language} input/print output: {output!r} ({events})")
+        check(len(terminal) == 1 and terminal[0].get("state") == "terminated",
+              f"/debug {language} input/print terminal: {terminal}")
+        check("time" not in terminal[0],
+              f"/debug {language} input/print must not report total time: {terminal[0]}")
+        print(f"ok   /debug {language} input/print and termination")
 
     request_id = str(uuid.uuid4())
     queue = asyncio.Queue()

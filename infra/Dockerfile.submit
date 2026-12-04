@@ -6,6 +6,7 @@ ARG WORKER_ROLE=all
 
 # Pinned until the SIMPLE-IDE 1.1.0 toolchain documentation changes.
 ARG NSJAIL_VERSION=3.4
+ARG NODE_VERSION=22.20.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -22,7 +23,6 @@ RUN apt-get update \
         mono-mcs mono-runtime \
         golang-go \
         rustc \
-        nodejs \
         python3 \
         python3-websockets \
         ca-certificates curl procps locales iptables \
@@ -30,6 +30,22 @@ RUN apt-get update \
         libprotobuf-dev protobuf-compiler libnl-route-3-dev \
         libcap-dev pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# SIMPLE-IDE's JavaScript debug adapter uses RegExp set notation, introduced in
+# Node 20; Ubuntu 24.04's packaged Node 18 cannot start that adapter.
+RUN case "$(dpkg --print-architecture)" in \
+        amd64) NODE_ARCH=x64; NODE_SHA256=eeaccb0378b79406f2208e8b37a62479c70595e20be6b659125eb77dd1ab2a29 ;; \
+        arm64) NODE_ARCH=arm64; NODE_SHA256=4181609e03dcb9880e7e5bf956061ecc0503c77a480c6631d868cb1f65a2c7dd ;; \
+        *) echo "Unsupported architecture for Node.js: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSLo /tmp/node.tar.gz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.gz" \
+    && printf '%s  %s\n' "$NODE_SHA256" /tmp/node.tar.gz | sha256sum --check --status \
+    && tar -xzf /tmp/node.tar.gz -C /usr/local/lib \
+    && ln -sfn "/usr/local/lib/node-v${NODE_VERSION}-linux-${NODE_ARCH}/bin/node" /usr/local/bin/node \
+    && ln -sfn "/usr/local/lib/node-v${NODE_VERSION}-linux-${NODE_ARCH}/bin/npm" /usr/local/bin/npm \
+    && ln -sfn "/usr/local/lib/node-v${NODE_VERSION}-linux-${NODE_ARCH}/bin/npx" /usr/local/bin/npx \
+    && rm /tmp/node.tar.gz \
+    && node --version
 
 # The java-debug OSGi bundle requires JavaSE 21, so the worker and the JDT
 # language server (which starts with the worker's java.home) run on JDK 21. The
