@@ -10,6 +10,7 @@ import org.xide.models.Problem;
 import org.xide.models.Soluction;
 import org.xide.models.Submission;
 import org.xide.models.User;
+import org.xide.utils.EnvRead;
 
 /**
  * Creates database tables from bundled SQL scripts if absent and migrates older schemas
@@ -39,8 +40,7 @@ public class InitDatabase {
 			smt.execute(Submission.getTableCreate());
 			smt.execute(Submission.getTriggerInsert());
 		}
-
-		seedDemoDataIfNeeded();
+		configureDevMode();
 		System.out.println("Tables create!");
 	}
 
@@ -61,6 +61,12 @@ public class InitDatabase {
 			smt.execute("ALTER TABLE problem ADD COLUMN restriction TEXT");
 		}
 	}
+
+	public void configureDevMode() {
+		if(EnvRead.get("DEV_MODE").equals("1")) 
+			seedDemoDataIfNeeded();
+	}
+
 
 	private void seedDemoDataIfNeeded() {
 		String flag = System.getenv("XIDE_SEED_DEMO_DATA");
