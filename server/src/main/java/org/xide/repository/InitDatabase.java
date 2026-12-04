@@ -63,10 +63,10 @@ public class InitDatabase {
 	}
 
 	public void configureDevMode() {
-		if(EnvRead.get("DEV_MODE").equals("1")) 
+		if ("1".equals(EnvRead.get("DEV_MODE"))) {
 			seedDemoDataIfNeeded();
+		}
 	}
-
 
 	private void seedDemoDataIfNeeded() {
 		String flag = System.getenv("XIDE_SEED_DEMO_DATA");
