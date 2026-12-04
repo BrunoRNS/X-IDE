@@ -12,6 +12,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
     SUBMIT_ROLES=${WORKER_ROLE}
 
+# python3-websockets is used by the language self-test, so CI never installs
+# packages at runtime.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         openjdk-17-jdk-headless \
@@ -22,6 +24,7 @@ RUN apt-get update \
         rustc \
         nodejs \
         python3 \
+        python3-websockets \
         ca-certificates curl procps locales iptables \
         git build-essential bison flex \
         libprotobuf-dev protobuf-compiler libnl-route-3-dev \

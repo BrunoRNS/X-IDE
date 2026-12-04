@@ -90,10 +90,16 @@ jobs:
         run: |
           for role in $WORKER_FEATURES; do
             echo "Testing xide-worker:${role}"
-            docker run --rm --network host \
+            # The self-test starts its fake server and the worker inside this
+            # container, so loopback is enough. No host network and no runtime
+            # package installation: the image already carries every test
+            # dependency and the firewall is only applied by its entrypoint,
+            # never by the test harness.
+            docker run --rm --network none \
+              -e SUBMIT_FIREWALL_ENABLED=false \
               -v "$GITHUB_WORKSPACE:/workspace" \
               -w /workspace \
               --entrypoint /bin/bash \
               "xide-worker:${role}" \
-              -c 'apt-get update -qq && apt-get install -y -qq python3-websockets && python3 scripts/worker_selftest.py --roles "$SUBMIT_ROLES"'
+              -c 'python3 scripts/worker_selftest.py --roles "$SUBMIT_ROLES"'
           done
