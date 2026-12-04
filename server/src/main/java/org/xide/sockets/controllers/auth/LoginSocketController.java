@@ -7,7 +7,7 @@ import jakarta.websocket.Session;
 import org.xide.models.User;
 import org.xide.repository.UserRepo;
 import org.xide.sockets.ClientSessions;
-import org.xide.sockets.annotations.SocketParam;
+import org.xide.sockets.annotations.SocketBody;
 import org.xide.sockets.annotations.WebSocketController;
 import org.xide.sockets.annotations.WebSocketRoute;
 
@@ -32,6 +32,17 @@ public class LoginSocketController {
 	 * @author LuisOtavio13
 	 */
 	public static record Dto(String status) {
+	}
+
+	/**
+	 * Request payload for {@code /auth/login}.
+	 *
+	 * @param email user email
+	 * @param password plain-text password checked by {@link UserRepo}
+	 * @since v1.0.0
+	 * @author LuisOtavio13
+	 */
+	public static record LoginRequest(String email, String password) {
 	}
 
 	/** Finds users for the login check; tests swap it out to skip the database. */
@@ -65,9 +76,9 @@ public class LoginSocketController {
 	}
 
 	@WebSocketRoute("/auth/login")
-	public Dto login(Session session, @SocketParam("email") String email, @SocketParam("password") String password) {
+	public Dto login(Session session, @SocketBody LoginRequest request) {
 		try {
-			User user = userLookup.find(email, password);
+			User user = userLookup.find(request.email(), request.password());
 			if (user == null) {
 				LOGGER.info("Not found user, or email is invalid or password");
 				return new Dto("invalid");
