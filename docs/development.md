@@ -151,9 +151,10 @@ Useful commands (full list in [Command Reference](reference/commands.md) and [Ma
 |---|---|
 | `make format` | Rewriting Java sources and import order before committing |
 | `make lint` | Checking formatting/imports locally (same check as CI `validate`) |
-| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh |
+| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh. Same stack as `run-server`, with resources bind-mounted and Thymeleaf cache off |
 | `make package-server` | After Java changes, before rebuilding the server image |
-| `make run-client` | Smoke-testing a WebSocket route from the desktop client |
+| `make run-client` | Smoke-testing a WebSocket route with the normal (kiosk) client; enforces the single-monitor rule |
+| `make run-dev-client` | Same client check but skips tests and relaxes kiosk restrictions (multi-monitor workstation) |
 | `make communication-test` | Verifying ping/pong through the full stack |
 | `make test-integration` | Running the Docker-backed client integration test |
 
@@ -262,7 +263,7 @@ Sync a long-running branch with `git fetch origin && git rebase origin/develop` 
    - [ ] No secrets, generated files, or local configuration are committed
    ```
 
-4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. Both validate formatting, test all modules across three operating systems, and build the client and server bundles. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
+4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml` and `.github/workflows/submit-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. They validate formatting, test the modules, and build the client and server bundles; the submit pipeline also runs the isolated worker tests on Linux and packages its JAR. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
 5. **Review.** Keep the discussion in the PR, answer review comments with commits or clear replies, and re-run the checks after each update. Small follow-up commits are fine; maintainers may ask for a rebase or squash before merge.
 6. **After merge.** Delete the branch, watch the integration pipeline, and follow up if a release note or documentation fix is needed.
 

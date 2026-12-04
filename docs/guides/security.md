@@ -87,6 +87,35 @@ export XIDE_TLS_FINGERPRINT="a1:b2:c3:d4:e5:f6:..."
 java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ```
 
+## Submit Worker Isolation
+
+Untrusted code never runs inside the main server container. The `submit` container:
+
+- connects outbound only and publishes no ports;
+- authenticates with a ping/pong and pins the worker source address for the lifetime of the
+  server JVM, rejecting any other address until the process restarts;
+- **requires** `SUBMIT_WORKER_TOKEN` in the handshake; an unset token rejects the worker
+  unless `SUBMIT_ALLOW_UNTOKENED_WORKER=true` is set explicitly for local development;
+- pins the main server certificate by SHA-256 and disables redirects;
+- allows only `SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT` and Docker DNS through its firewall;
+- runs each program in `nsjail` as UID/GID 65534 with no external network, a read-only
+  host root, bounded CPU/memory/processes/file size, and capped output;
+- clears the environment of every launched process: neither the worker token nor TLS
+  material reaches the sandbox.
+
+The sandbox user is explicitly dropped before the server allow rule, so a debuggee that
+shares the container network namespace can reach only its loopback DAP port. Debug adapters
+are started by SIMPLE-IDE rather than by the worker's `nsjail` wrapper, so debug isolation
+relies on the container firewall and on the read-only mount profile. In production keep
+`SUBMIT_REQUIRE_NSJAIL=true`; without nsjail the worker refuses to execute.
+
+Java debugging depends on a JDT language server available through the SIMPLE-IDE
+`LanguageServers` API. The image installs the server and its `java-debug` bundle at build
+time and runs them on JDK 21, which that bundle requires. Every debug start is bounded: if
+the adapter does not launch the program in time (for example because the code does not
+compile), the session ends with a clear terminal `error` event instead of blocking the
+worker's execution queue.
+
 ## Known Limitations
 
 ### Critical Limitations
@@ -208,7 +237,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 | MITM on first TLS connection | Medium | High | TOFU pinning, fingerprint verification |
 | Credential stuffing | High | High | None (planned: rate limiting, hashing) |
 | Database exposure | Low | High | Private network, no published ports |
-| Container escape | Low | Critical | Non-root user, read-only filesystem |
+| Container escape | Low | Critical | Submit worker runs as root for namespace setup; untrusted code runs as UID 65534 inside nsjail with a read-only root, and egress is firewalled |
 | XSS via classroom files | Medium | Medium | Static files only, no execution |
 
 ### Trust Boundaries

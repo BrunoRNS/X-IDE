@@ -14,6 +14,7 @@ import org.glassfish.tyrus.server.Server;
 import org.xide.Main;
 import org.xide.sockets.annotations.WebSocketRouter;
 import org.xide.sockets.annotations.WebSocketScanner;
+import org.xide.sockets.endpoints.SubmitWorkerEndpoint;
 import org.xide.sockets.endpoints.WebSocketEndpoint;
 import org.xide.utils.EnvRead;
 import org.xide.utils.SoutUtil;
@@ -40,7 +41,7 @@ public final class WebSocketServer {
 	private WebSocketServer(String controllerPackage) {
 		List<Object> controllers = WebSocketScanner.scan(controllerPackage);
 		controllers.forEach(router::register);
-		server = new Server("127.0.0.1", 8082, "/ws", null, WebSocketEndpoint.class);
+		server = new Server("127.0.0.1", 8082, "/ws", null, WebSocketEndpoint.class, SubmitWorkerEndpoint.class);
 	}
 
 	public static synchronized WebSocketServer getInstance() {

@@ -31,6 +31,13 @@ public class SocketMessageCodec {
 		return in;
 	}
 
+	/**
+	 * Converts a JSON tree to a Java value of the given type.
+	 * @param value the JSON tree to convert
+	 * @param type the target type
+	 * @param <T> the target type
+	 * @return the converted value, or {@code null} when {@code value} is {@code null}
+	 */
 	public static <T> T fromJsonNode(JsonNode node, Class<T> type) {
 		if (node == null || node.isNull()) {
 			return null;

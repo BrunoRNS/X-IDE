@@ -81,6 +81,33 @@ Key controllers:
 - `ClassroomController` - Classroom folder management, port assignment
 - `UploadController` - File upload handling
 
+### Isolated Worker
+
+The `submit` module is a separate container on `submit-network` that runs untrusted
+student code. It has no listening port: it connects outbound to the main server at
+`wss://full-server:8443/ws/submit`. The first exchange is a ping/pong; the main server
+pins the worker source IP for the lifetime of its JVM, so changing the accepted address
+requires restarting the server JVM and pointing the worker at the new address.
+
+The worker can run every execution feature or only a subset. `SUBMIT_ROLES` selects them
+at startup (`all` by default), so one image serves the combined classroom worker and, when
+needed, a container that exposes a single role. `/develop/ping` and `/sandbox/status` are
+always available; `/test`, `/submit` and `/debug` are registered only when their role is
+enabled.
+
+Every execution is synchronous and goes through one bounded FIFO thread: `/test` compiles
+once and runs once, `/submit` compiles once and runs every case of every subtask, and
+`/debug` streams Debug Adapter Protocol events while reserving the queue. Standard input
+is delivered once followed by EOF, output is returned at the end for `/test` and
+`/submit`, and `/debug` streams state/output events until a single terminal event.
+
+`nsjail` gives each run user, mount, PID, IPC, UTS and network namespaces. The execute
+profile has an empty network namespace (loopback only) and a read-only host root; only the
+per-execution workspace, the compiler artifact directory and `/tmp` are writable. The
+debug adapter keeps the container network for the loopback DAP port, and the container
+firewall blocks every non-loopback destination for the sandbox user. Resource limits bound
+CPU, memory, processes and file size, and the worker caps captured output.
+
 ### 3. Tyrus WebSocket Server (Port 8082)
 
 The Tyrus server runs on `127.0.0.1:8082` (internal only) and handles:
@@ -289,30 +316,58 @@ For automation, set `XIDE_TLS_FINGERPRINT` to the expected SHA-256 fingerprint.
 
 ## Deployment Modes
 
-### Development (`run-dev-server`)
+The `run-*` targets come in normal/dev pairs. Normal reproduces the classroom
+setup; dev trades kiosk/bake-in behavior for a faster edit loop.
+
+### Development server (`run-dev-server`)
 
 ```bash
 make run-dev-server
 ```
 
-- Bind-mounts `server/src/main/resources` into container
-- Thymeleaf cache disabled (`spring.thymeleaf.cache=false`)
-- Template and static asset changes visible on browser refresh
-- Java source changes require rebuild: `make package-server && docker compose ... build app`
-- Uses `infra/compose.dev.yaml` overlay
+- Same MySQL + Java server + Nginx stack and ports as `run-server`
+- Uses `infra/compose.yaml` plus the `infra/compose.dev.yaml` overlay
+- Bind-mounts `server/src/main/resources` into the container and sets
+  `XIDE_DEV_RESOURCES`, so templates/static assets are read from the working tree
+- Thymeleaf cache disabled for those files; changes visible on browser refresh
+- Also sets `XIDE_SEED_DEMO_DATA=true`
+- Builds the image with cache
+- Java source changes require a rebuild: `make package-server`, then rebuild the
+  `full-server` image and restart
 
-### Production (`run-server`)
+### Normal server (`run-server`)
 
 ```bash
 make run-server
 ```
 
-- No bind mounts
-- Uses built Docker image
+- Uses only `infra/compose.yaml`
+- Resources are baked into the image; template/static edits need a rebuild
+- Builds the image without cache (`RUN_SERVER_BUILD=0` skips the build)
 - Persistent TLS certificate in `tls_certs` volume
 - Database in `mysql_data` volume
 - Uploads in `uploads_data` volume
-- Uses `infra/compose.yaml`
+
+### Development client (`run-dev-client`)
+
+```bash
+make run-dev-client
+```
+
+- Packages the client with `-DskipTests`
+- Sets `-Dxide.dev.mode=true` (overridable with `CLIENT_DEV_MODE=false`)
+- Relaxes kiosk restrictions, including the single-monitor requirement
+
+### Normal client (`run-client`)
+
+```bash
+make run-client
+```
+
+- Packages the client with tests
+- Runs the packaged JAR without dev mode, so kiosk rules such as the
+  single-monitor requirement are enforced
+- Same connection window, route and message as `run-dev-client`
 
 ### Release Bundles (`package-server-bundles`)
 

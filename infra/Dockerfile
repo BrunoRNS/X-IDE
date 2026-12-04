@@ -10,6 +10,12 @@ RUN apt-get update \
         openssl \
     && rm -rf /var/lib/apt/lists/*
 
+# The base image defaults to the POSIX locale, which makes the JVM fall back to
+# ASCII (ANSI_X3.4-1968) and print the Unicode startup banner as "?". C.UTF-8 is
+# built into Ubuntu and makes file/stdout encoding UTF-8 for the server logs.
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
 WORKDIR /opt/xide
 
 
