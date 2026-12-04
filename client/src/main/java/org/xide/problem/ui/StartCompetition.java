@@ -4,6 +4,10 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.beans.PropertyChangeListener;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import javax.swing.JPanel;
@@ -30,13 +34,11 @@ public class StartCompetition extends JPanel {
 
 	private static final Color ACCENT = new Color(210, 28, 43);
 
-	private static final String NOT_CONFIGURED_MESSAGE = """
-			## Competition not scheduled
+	private static final String NOT_CONFIGURED_MESSAGE = loadMessage("start-competition-not-configured.md");
 
-			The organizer has not set a start time yet.
+	private static final String COUNTDOWN_TEMPLATE = loadMessage("start-competition-countdown.md");
 
-			The countdown will appear here as soon as it is configured.
-			""";
+	private static final String PROBLEMS_UNAVAILABLE_MESSAGE = loadMessage("start-competition-unavailable.md");
 
 	private final Container message = new Container("", ACCENT);
 
@@ -115,13 +117,7 @@ public class StartCompetition extends JPanel {
 			return;
 		}
 
-		String markdown = """
-				## Competition
-
-				**Starts in:** %s
-
-				**Ends in:** %s
-				""".formatted(startRemaining < 0 ? "--:--:--" : formatDuration(startRemaining),
+		String markdown = COUNTDOWN_TEMPLATE.formatted(startRemaining < 0 ? "--:--:--" : formatDuration(startRemaining),
 				endRemaining < 0 ? "--:--:--" : formatDuration(endRemaining));
 
 		render(markdown, startRemaining == 0 && endRemaining != 0);
@@ -151,6 +147,19 @@ public class StartCompetition extends JPanel {
 			return 0;
 		}
 		return (nanos + 999_999_999L) / 1_000_000_000L;
+	}
+
+	private static String loadMessage(String fileName) {
+		String resource = "/org/xide/problem/ui/" + fileName;
+		try (InputStream input = StartCompetition.class.getResourceAsStream(resource)) {
+			if (input == null) {
+				throw new IllegalStateException("Message resource not found: " + resource);
+			}
+			return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException("Failed to read message resource: " + resource, e);
+		}
 	}
 
 	public void dispose() {
@@ -214,11 +223,7 @@ public class StartCompetition extends JPanel {
 		}
 
 		waitingForProblems = false;
-		render("""
-				## Problems unavailable
-
-				The problem list could not be loaded. Check the connection and try again.
-				""", canStart);
+		render(PROBLEMS_UNAVAILABLE_MESSAGE, canStart);
 	}
 
 }
