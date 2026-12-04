@@ -57,7 +57,7 @@
         <dependency>
             <groupId>com.github.BrunoRNS</groupId>
             <artifactId>SIMPLE-IDE</artifactId>
-            <version>v1.0.0beta</version>
+            <version>v1.1.0</version>
         </dependency>
     </dependencies>
 
