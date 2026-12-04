@@ -186,7 +186,7 @@ jobs:
 
       # Download all 8 client bundles.
       - name: Download client bundles
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v7
         with:
           pattern: xide-client-*-${{ github.ref_name }}
           path: dist
@@ -195,7 +195,7 @@ jobs:
       # The fat client JAR is published as a standalone asset. The server is
       # never published as a JAR: it ships only inside the Docker ZIP bundles.
       - name: Download fat client JAR
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v7
         with:
           name: xide-client-${{ github.ref_name }}
           path: client-jar
@@ -206,7 +206,7 @@ jobs:
 
       # Download the 6 server ZIP bundles (full, site, server, ai, database, submit).
       - name: Download server bundles
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v7
         with:
           name: xide-server-bundles-${{ github.ref_name }}
           path: dist
