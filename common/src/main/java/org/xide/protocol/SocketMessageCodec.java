@@ -31,6 +31,13 @@ public class SocketMessageCodec {
 		return in;
 	}
 
+	/**
+	 * Converts a JSON tree to a Java value of the given type.
+	 * @param value the JSON tree to convert
+	 * @param type the target type
+	 * @param <T> the target type
+	 * @return the converted value, or {@code null} when {@code value} is {@code null}
+	 */
 	public static <T> T fromJsonNode(JsonNode node, Class<T> type) {
 		if (node == null || node.isNull()) {
 			return null;
@@ -59,17 +66,6 @@ public class SocketMessageCodec {
 
 	public static JsonNode toJsonNode(Object value) {
 		return MAPPER.valueToTree(value);
-	}
-
-	/**
-	 * Converts a JSON tree to a Java value of the given type.
-	 * @param value the JSON tree to convert
-	 * @param type the target type
-	 * @param <T> the target type
-	 * @return the converted value, or {@code null} when {@code value} is {@code null}
-	 */
-	public static <T> T fromJsonNode(JsonNode value, Class<T> type) {
-		return value == null ? null : MAPPER.convertValue(value, type);
 	}
 
 }
