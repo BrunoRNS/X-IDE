@@ -12,7 +12,7 @@ services:
       TLS_HOST_AUTO: ${TLS_HOST_AUTO:-}
       HTTPS_PORT: ${HTTPS_PORT:-8443}
       CLASSROOM_PORT_RANGE: ${CLASSROOM_PORT_RANGE:-8083-8102}
-      DEV_MODE: ${DEV_MODE:-1}
+      DEV_MODE: ${DEV_MODE:-0}
       DB_HOST: ${DB_HOST:?Set DB_HOST in .env to the database host}
       DB_PORT: ${DB_PORT:-3306}
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
