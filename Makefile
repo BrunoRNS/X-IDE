@@ -5,6 +5,14 @@ COMPOSE_ARGS ?=
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 COMPOSE_DEV := $(COMPOSE) -f infra/compose.dev.yaml
 
+# Docker publishes every classroom port on the host, so a single busy port in
+# CLASSROOM_PORT_RANGE (a local service or another stack) aborts `compose up`.
+# Pick a free block of the same size and pass it to both Compose and the server,
+# so hosted folders stay reachable on the published ports. The server container
+# is stopped first: it is recreated anyway and would otherwise keep its own
+# ports marked busy, moving the range forward on every restart.
+CLASSROOM_PORTS = $(or $(shell python3 scripts/classroom_ports.py),8083-8102)
+
 # Project version comes from VERSION (the single source of truth maintained by
 # `make version`). Jar names are version-independent thanks to <finalName> and the
 # client shade plugin's outputFile, so a version bump never breaks copy/run scripts.
@@ -195,14 +203,16 @@ Runtime:
                                       /test, /submit, /debug, valid and invalid
                                       debug code. Configurable with
                                       SUBMIT_CLIENT_URL/EMAIL/PASSWORD.
-  run-dev-server                      Dev run: same stack as run-server (same
-                                      MySQL/nginx/ports), but adds
-                                      infra/compose.dev.yaml, builds the image
-                                      with cache and bind-mounts
+  run-dev-server                      Dev run: same MySQL/nginx/ports as
+                                      run-server plus the submit worker, and
+                                      adds infra/compose.dev.yaml. It builds the
+                                      image with cache and bind-mounts
                                       server/src/main/resources into the
                                       full-server container with XIDE_DEV_RESOURCES
                                       and the Thymeleaf cache off. It also sets
-                                      XIDE_SEED_DEMO_DATA=true. Edit
+                                      XIDE_SEED_DEMO_DATA=true and generates
+                                      SUBMIT_WORKER_TOKEN in .env when it is
+                                      missing (server and worker share it). Edit
                                       templates/*.html or public/* and just
                                       refresh the browser (no rebuild). Java
                                       changes still require package-server and
@@ -387,10 +397,11 @@ endif
 ifeq ($(RUN_SERVER_BUILD),1)
 	$(COMPOSE) build --no-cache full-server
 endif
+	-$(COMPOSE) stop full-server
 ifeq ($(POSIX_SHELL),1)
-	TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
+	CLASSROOM_PORT_RANGE='$(CLASSROOM_PORTS)' TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
 else
-	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
+	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
 endif
 
 # Dev loop: same stack as run-server, but the image is built with cache and the
@@ -402,10 +413,12 @@ run-dev-server: configure package-server ensure-network
 	$(if $(TLS_HOST_AUTO),$(info TLS_HOST not set; auto-detected LAN IP: $(LAN_IP)),$(if $(TLS_HOST_VALUE),,$(info No LAN IP detected and no TLS_HOST set; the stack will fall back to localhost.)))
 	$(COMPOSE) build full-server
 	$(info Dev mode: server/src/main/resources is bind-mounted; edit templates/*.html or public/* and refresh the browser.)
+	@python3 scripts/dev_worker_token.py
+	-$(COMPOSE) stop full-server
 ifeq ($(POSIX_SHELL),1)
-	TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
+	CLASSROOM_PORT_RANGE='$(CLASSROOM_PORTS)' TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 else
-	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
+	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 endif
 
 run-submit: configure package-submit ensure-network

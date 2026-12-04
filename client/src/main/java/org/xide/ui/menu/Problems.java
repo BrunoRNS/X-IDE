@@ -1,6 +1,8 @@
 package org.xide.ui.menu;
 
 import java.awt.BorderLayout;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.JPanel;
 
@@ -18,6 +20,8 @@ public final class Problems extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	private static final Logger logger = Logger.getLogger(Problems.class.getName());
+
 	public Problems() {
 		super(new BorderLayout());
 
@@ -28,7 +32,7 @@ public final class Problems extends JPanel {
 			WebSocketClient.getInstance().sendRequest("/competition/time-to-end", "");
 		}
 		catch (Exception e) {
-			e.printStackTrace();
+			logger.log(Level.SEVERE, "Error occurred while sending WebSocket requests: {0}", e.getMessage());
 		}
 	}
 

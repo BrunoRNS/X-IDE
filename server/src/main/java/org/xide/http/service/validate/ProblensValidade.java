@@ -25,7 +25,7 @@ public class ProblensValidade {
 		String contentType = uploadedFile.contentType();
 		String filename = uploadedFile.filename();
 		boolean pdfContentType = contentType != null && "application/pdf".equalsIgnoreCase(contentType);
-		boolean pdfExtension = filename != null && filename.toLowerCase(Locale.ROOT).endsWith(".pdf");
+		boolean pdfExtension = !filename.isBlank() && filename.toLowerCase(Locale.ROOT).endsWith(".pdf");
 		if (!pdfContentType && !pdfExtension) {
 			ctx.status(415).json(Map.of("error", "The problem statement must be a PDF file."));
 			return false;

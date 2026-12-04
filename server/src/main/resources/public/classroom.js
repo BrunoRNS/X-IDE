@@ -56,7 +56,7 @@ function formatHost(ip) {
 }
 
 function buildUrl(ip, port) {
-    return `http://${formatHost(ip)}:${port}`;
+    return `${window.location.protocol}//${formatHost(ip)}:${port}`;
 }
 
 function saveRoomId(id) {

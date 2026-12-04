@@ -4,7 +4,7 @@ import io.javalin.config.JavalinConfig;
 import org.xide.http.controllers.ClassController;
 import org.xide.http.controllers.CompetitionController;
 import org.xide.http.controllers.HelloController;
-import org.xide.http.controllers.ProblensController;
+import org.xide.http.controllers.ProblemsController;
 import org.xide.http.controllers.StudentsController;
 
 /**
@@ -59,27 +59,27 @@ public class Routers {
 		});
 
 		config.routes.post("/problens/new", (ctx) -> {
-			ProblensController.registerNewProblem(ctx);
+			ProblemsController.registerNewProblem(ctx);
 		});
 
 		config.routes.put("/problems/{id}", (ctx) -> {
-			ProblensController.updateProblem(ctx);
+			ProblemsController.updateProblem(ctx);
 		});
 
 		config.routes.get("/problens/all", (ctx) -> {
-			ProblensController.getAllProblem(ctx);
+			ProblemsController.getAllProblem(ctx);
 		});
 
 		config.routes.post("/problens/id", (ctx) -> {
-			ProblensController.getProblemById(ctx);
+			ProblemsController.getProblemById(ctx);
 		});
 
 		config.routes.get("/problems/{id}/pdf", (ctx) -> {
-			ProblensController.getProblemPdf(ctx);
+			ProblemsController.getProblemPdf(ctx);
 		});
 
 		config.routes.delete("/problems/delete/{id}", (ctx) -> {
-			ProblensController.deleteProblemById(ctx);
+			ProblemsController.deleteProblemById(ctx);
 		});
 
 		config.routes.get("/competition/problems/{id}/pdf", (ctx) -> {

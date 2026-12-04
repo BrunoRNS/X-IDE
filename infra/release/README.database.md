@@ -17,9 +17,8 @@ or so several site servers can share one database host.
 bash run.sh
 ```
 
-On Windows, use `run.cmd` or `run.ps1`. The launcher loads the image archive that
-matches your Docker architecture, copies `.env.example` to `.env` on first run, and
-starts the service.
+On Windows, use `run.cmd` or `run.ps1`. The launcher pulls the MySQL image from
+the registry, copies `.env.example` to `.env` on first run, and starts the service.
 
 Edit `.env` before the first start: replace `DB_PASSWORD`, `DB_ROOT_PASSWORD`, and
 set `DB_NAME`/`DB_USER` to match the values used by the site bundle. Use
@@ -27,10 +26,11 @@ set `DB_NAME`/`DB_USER` to match the values used by the site bundle. Use
 
 ## Images
 
-- `image-database-linux-amd64.tar`
-- `image-database-linux-arm64.tar`
+The launcher pulls `${XIDE_DB_IMAGE:-mysql:8.4}` from the registry. Override
+`XIDE_DB_IMAGE` in `.env` to use your own registry.
 
-Load an archive manually with `docker load -i <archive>`.
+If `3306` is already in use on the host, set `DB_PORT=3307` in `.env`; the
+container still listens on `3306` and clients use the published port.
 
 ## Stop
 

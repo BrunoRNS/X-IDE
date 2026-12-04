@@ -22,7 +22,7 @@ import org.icepdf.ri.util.ViewerPropertiesManager;
  * @since v1.1.0
  * @author LuisOtavio13
  */
-public class ProblemDetails extends JPanel {
+public final class ProblemDetails extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
@@ -38,7 +38,7 @@ public class ProblemDetails extends JPanel {
 
 	private final JPanel cards = new JPanel(cardLayout);
 
-	private SwingController controller;
+	private transient SwingController controller;
 
 	public ProblemDetails() {
 		super(new BorderLayout());

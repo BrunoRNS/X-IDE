@@ -36,9 +36,9 @@ import org.xide.repository.ProblemRepository;
  * @since v1.0.0
  * @author LuisOtavio13
  */
-public class ProblensController {
+public class ProblemsController {
 
-	private static final Logger LOGGER = Logger.getLogger(ProblensController.class.getName());
+	private static final Logger LOGGER = Logger.getLogger(ProblemsController.class.getName());
 
 	public static void registerNewProblem(Context ctx) {
 		UploadedFile pdf = ctx.uploadedFile("pdf");
@@ -118,7 +118,7 @@ public class ProblensController {
 
 	private static UploadedFile optionalPdf(Context ctx) {
 		UploadedFile pdf = ctx.uploadedFile("pdf");
-		return pdf == null || pdf.filename() == null || pdf.filename().isBlank() ? null : pdf;
+		return pdf == null || pdf.filename().isBlank() ? null : pdf;
 	}
 
 	public static void getProblemById(Context ctx) {
@@ -144,9 +144,9 @@ public class ProblensController {
 			}
 
 			List<ExampleCode> exampleCodes = problem.getExamples() == null ? List.of()
-					: problem.getExamples().stream().map(ProblensController::getExampleCode).toList();
+					: problem.getExamples().stream().map(ProblemsController::getExampleCode).toList();
 			List<ExampleIO> examples = problem.getSoluctions() == null ? List.of()
-					: problem.getSoluctions().stream().map(ProblensController::getExampleIO).toList();
+					: problem.getSoluctions().stream().map(ProblemsController::getExampleIO).toList();
 			List<Limits> limits = problem.getTimes() == null ? List.of()
 					: problem.getTimes()
 						.entrySet()
@@ -170,7 +170,7 @@ public class ProblensController {
 		Long id;
 
 		try {
-			id = Long.parseLong(ctx.pathParam("id"));
+			id = Long.valueOf(ctx.pathParam("id"));
 
 			if (id <= 0) {
 				ctx.status(400).json(Map.of("error", "Invalid problem ID"));
@@ -212,7 +212,7 @@ public class ProblensController {
 
 	public static void deleteProblemById(Context ctx) {
 		try {
-			Long id = Long.parseLong(ctx.pathParam("id"));
+			Long id = Long.valueOf(ctx.pathParam("id"));
 
 			if (!ProblemRepository.deleteProblemById(id)) {
 				ctx.status(404).json(Map.of("error", "Problem not found."));

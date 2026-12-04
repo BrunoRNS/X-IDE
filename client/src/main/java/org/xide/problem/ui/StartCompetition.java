@@ -9,6 +9,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -28,7 +30,9 @@ import org.xide.ui.PrimaryButton;
  * @since v1.1.0
  * @author LuisOtavio13
  */
-public class StartCompetition extends JPanel {
+public final class StartCompetition extends JPanel {
+
+	private static final Logger logger = Logger.getLogger(StartCompetition.class.getName());
 
 	private static final long serialVersionUID = 1L;
 
@@ -46,9 +50,9 @@ public class StartCompetition extends JPanel {
 
 	private final Timer timer;
 
-	private final PropertyChangeListener listener;
+	private final transient PropertyChangeListener listener;
 
-	private final PropertyChangeListener problemsListener;
+	private final transient PropertyChangeListener problemsListener;
 
 	private final Timer problemsTimeout;
 
@@ -196,7 +200,7 @@ public class StartCompetition extends JPanel {
 		catch (Exception e) {
 			waitingForProblems = false;
 			button.setEnabled(canStart);
-			e.printStackTrace();
+			logger.log(Level.SEVERE, "Failed to request problems", e);
 		}
 	}
 

@@ -8,6 +8,12 @@ worker receives only execution payloads.
 ## Requirements
 
 - Docker with Compose v2, on a host that can reach the server's WSS port.
+- No `sudo`/root on the host and no privileged container: the bundled Compose file
+grants only `NET_ADMIN` and `SYS_ADMIN` plus unconfined seccomp/AppArmor so the
+worker can create namespaces and apply its firewall. The only requirement is that
+your user can reach the Docker daemon (for example, is in the `docker` group). The
+worker process is root inside its own container by design; nothing runs as root on
+the host.
 - The server must accept worker connections on `/ws/submit` (any `full` server role).
 - `SUBMIT_WORKER_TOKEN` must match the server's token. The server rejects an unauthenticated
   worker unless `SUBMIT_ALLOW_UNTOKENED_WORKER=true` is set explicitly there (dev only).

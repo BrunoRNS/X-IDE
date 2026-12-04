@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import io.javalin.http.Context;
 import org.xide.http.service.CompetitionService;
@@ -24,6 +26,8 @@ import org.xide.states.CompetitionState;
  * @author LuisOtavio13
  */
 public class CompetitionController {
+
+	private static final Logger LOGGER = Logger.getLogger(CompetitionController.class.getName());
 
 	/**
 	 * Request body for starting a competition: ISO start/end dates and the list of
@@ -60,7 +64,7 @@ public class CompetitionController {
 				problems.add(ProblemRepository.selectProblemById(id));
 			}
 			catch (Exception e) {
-				e.printStackTrace();
+				LOGGER.log(Level.WARNING, "Problem by id {0} not found.", id);
 				ctx.status(404).json(Map.of("error", "Problem by id " + id));
 				return;
 			}
@@ -115,6 +119,7 @@ public class CompetitionController {
 			ctx.result(Files.newInputStream(pdfPath));
 		}
 		catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "Could not retrieve PDF " + id, e);
 			ctx.status(500).json(Map.of("error", "Could not retrieve PDF"));
 		}
 	}

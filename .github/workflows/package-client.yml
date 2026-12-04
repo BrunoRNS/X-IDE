@@ -34,7 +34,7 @@ jobs:
         run: ./mvnw -B -ntp -pl client -am -DskipTests package
 
       - name: Upload client JAR
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target/*.jar
@@ -57,7 +57,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -76,7 +76,7 @@ jobs:
           zip -r ../xide-client-linux-x64-${{ inputs.version }}.zip XIDE-Client
 
       - name: Upload Linux x64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-linux-x64-${{ inputs.version }}
           path: xide-client-linux-x64-${{ inputs.version }}.zip
@@ -109,7 +109,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -128,7 +128,7 @@ jobs:
           zip -r ../xide-client-linux-x86-${{ inputs.version }}.zip XIDE-Client
 
       - name: Upload Linux x86 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-linux-x86-${{ inputs.version }}
           path: xide-client-linux-x86-${{ inputs.version }}.zip
@@ -151,7 +151,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -170,7 +170,7 @@ jobs:
           zip -r ../xide-client-linux-arm64-${{ inputs.version }}.zip XIDE-Client
 
       - name: Upload Linux ARM64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-linux-arm64-${{ inputs.version }}
           path: xide-client-linux-arm64-${{ inputs.version }}.zip
@@ -193,7 +193,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -212,7 +212,7 @@ jobs:
             -DestinationPath xide-client-windows-x64-${{ inputs.version }}.zip
 
       - name: Upload Windows x64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-windows-x64-${{ inputs.version }}
           path: xide-client-windows-x64-${{ inputs.version }}.zip
@@ -235,7 +235,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -254,7 +254,7 @@ jobs:
             -DestinationPath xide-client-windows-x86-${{ inputs.version }}.zip
 
       - name: Upload Windows x86 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-windows-x86-${{ inputs.version }}
           path: xide-client-windows-x86-${{ inputs.version }}.zip
@@ -277,7 +277,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -296,7 +296,7 @@ jobs:
             -DestinationPath xide-client-windows-arm64-${{ inputs.version }}.zip
 
       - name: Upload Windows ARM64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-windows-arm64-${{ inputs.version }}
           path: xide-client-windows-arm64-${{ inputs.version }}.zip
@@ -319,7 +319,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -338,7 +338,7 @@ jobs:
           zip -r ../xide-client-macos-x64-${{ inputs.version }}.zip XIDE-Client.app
 
       - name: Upload macOS x64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-macos-x64-${{ inputs.version }}
           path: xide-client-macos-x64-${{ inputs.version }}.zip
@@ -361,7 +361,7 @@ jobs:
           cache: maven
 
       - name: Download client JAR
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: xide-client-${{ inputs.version }}
           path: client/target
@@ -380,7 +380,7 @@ jobs:
           zip -r ../xide-client-macos-arm64-${{ inputs.version }}.zip XIDE-Client.app
 
       - name: Upload macOS ARM64 bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: xide-client-macos-arm64-${{ inputs.version }}
           path: xide-client-macos-arm64-${{ inputs.version }}.zip

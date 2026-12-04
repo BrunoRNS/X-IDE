@@ -27,7 +27,7 @@ public record SubmitResult(List<Boolean> subtasks, boolean passed) {
 	 */
 	public static SubmitResult of(List<Boolean> subtasks) {
 		List<Boolean> copy = subtasks == null ? List.of() : List.copyOf(subtasks);
-		return new SubmitResult(copy, !copy.isEmpty() && copy.stream().allMatch(value -> value.booleanValue()));
+		return new SubmitResult(copy, !copy.isEmpty() && copy.stream().allMatch(Boolean::booleanValue));
 	}
 
 }

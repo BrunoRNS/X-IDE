@@ -19,6 +19,7 @@ Important: Replace the example passwords in `.env.example` before running `make 
 |----------|-------------|---------|-------|
 | `BIND_ADDRESS` | Host interface for published ports | `0.0.0.0` | Use `127.0.0.1` for local-only |
 | `HTTPS_PORT` | Published HTTPS/WSS port | `8443` | Change if port conflicts |
+| `DB_PORT` | Host port published for MySQL | `3306` | Change to `3307` (or another free port) when 3306 is busy; the container still listens on 3306 |
 | `TLS_HOST` | Fixed certificate host (FQDN or IP) | auto-detect | Leave unset for LAN IP auto-detection |
 | `TLS_HOST_AUTO` | Internal flag for auto-detection | `1` | Set by Makefile, do not edit |
 
@@ -52,17 +53,31 @@ The entrypoint script (`infra/nginx/docker-entrypoint.sh`) uses OpenSSL to gener
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `CLASSROOM_PORT_RANGE` | Plain HTTP port range for hosted folders | `8083-8102` |
+| `CLASSROOM_PORT_RANGE` | HTTPS port range for hosted folders | `8083-8102` |
 
-Each classroom folder gets a unique port from this range. Only accessible on LAN when `BIND_ADDRESS=0.0.0.0`.
+Each classroom folder gets a unique port from this range, and the same port is
+published on the host. Only accessible on LAN when `BIND_ADDRESS=0.0.0.0`.
+
+`make run-server` and `make run-dev-server` check the host before starting: when
+any port of the configured range is already in use (another service, another
+stack), the whole range moves forward to the next free block of the same size and
+the server hosts folders there. A busy port therefore never stops the stack. When
+starting Compose directly, move `CLASSROOM_PORT_RANGE` yourself when a port is
+busy.
 
 ### How Classroom Hosting Works
 
 When a user creates a classroom folder through the web UI:
 1. The server assigns an available port from the range
-2. Nginx configuration is dynamically updated to proxy that port to a static file server
-3. The folder contents are served over plain HTTP (no TLS)
+2. An embedded static file server listens on that port and reuses the edge certificate
+   (exported as `/etc/nginx/certs/server.p12` by the container entrypoint)
+3. The folder contents are served over HTTPS
 4. Multiple classrooms can run simultaneously on different ports
+
+Because the certificate is self-signed, students see the usual browser warning; on a
+trusted classroom LAN that warning can be accepted (Advanced -> Proceed) or the
+certificate can be imported into the device trust store. Classroom links use the same
+scheme as the app, so no page mixes HTTP and HTTPS.
 
 This is designed for distributing course materials (HTML, PDF, assets) within a trusted classroom network.
 
@@ -70,8 +85,10 @@ This is designed for distributing course materials (HTML, PDF, assets) within a 
 
 The `submit` service runs untrusted code in `nsjail`. It only makes outbound WebSocket
 connections to the main server and is never published on a host port. In the Compose stack
-it joins the dedicated `submit-network` (`172.20.0.0/24`); the separate downloadable bundle
-connects to any reachable server instead. The server is the only component that knows the
+it joins the dedicated `submit-network` (`172.20.0.0/24` by default). If that range
+overlaps another Docker network or your LAN, change `SUBMIT_NETWORK_SUBNET` and
+`SUBMIT_SERVER_IP` together. The separate downloadable bundle connects to any reachable
+server instead. The server is the only component that knows the
 student: it authenticates the session and forwards execution requests. The worker only
 knows the worker token and never receives credentials or student identity.
 
@@ -79,9 +96,10 @@ knows the worker token and never receives credentials or student identity.
 |----------|-------------|---------|
 | `SUBMIT_ROLES` | Features served by this worker: `all`, or a comma-separated subset of `test`, `debug`, `submit` | `all` |
 | `SUBMIT_SERVER_URL` | Main server WebSocket endpoint; this is the actual connection target | `wss://full-server:8443/ws/submit` |
-| `SUBMIT_SERVER_IP` | Single allowed server address/hostname (pin). Must resolve to the same host as `SUBMIT_SERVER_URL` | `172.20.0.10` |
+| `SUBMIT_SERVER_IP` | Single allowed server address/hostname (pin) and the fixed full-server address on `submit-network`. Must resolve to the same host as `SUBMIT_SERVER_URL` | `172.20.0.10` |
+| `SUBMIT_NETWORK_SUBNET` | Subnet of the isolated `submit-network`; change together with `SUBMIT_SERVER_IP` | `172.20.0.0/24` |
 | `SUBMIT_SERVER_PORT` | Main server WSS port allowed by the firewall | `8443` |
-| `SUBMIT_WORKER_TOKEN` | **Required** shared secret in the worker handshake | `change-this-worker-token` |
+| `SUBMIT_WORKER_TOKEN` | **Required** shared secret in the worker handshake. `make run-dev-server` generates it in `.env` when missing or still the example placeholder; other modes refuse to start without it and the server rejects an unregistered worker | `change-this-worker-token` |
 | `SUBMIT_ALLOW_UNTOKENED_WORKER` | Local-dev escape hatch; never enables in production | `false` |
 | `SUBMIT_TLS_FINGERPRINT` | Pinned SHA-256 certificate fingerprint; required for a standalone worker | empty |
 | `SUBMIT_TLS_CERT` | Certificate used to derive the fingerprint when none is configured | `/etc/nginx/certs/server.crt` |
@@ -90,7 +108,7 @@ knows the worker token and never receives credentials or student identity.
 | `SUBMIT_SANDBOX_UID` / `SUBMIT_SANDBOX_GID` | UID/GID mapped to root inside the sandbox | `65534` |
 | `SUBMIT_QUEUE_CAPACITY` | Maximum queued executions | `64` |
 | `SUBMIT_MEMORY_MB` | Default memory limit | `256` |
-| `SUBMIT_DEFAULT_TIMEOUT_MS` | Base for per-language `/test` and `/submit` defaults | `2000` |
+| `SUBMIT_DEFAULT_TIMEOUT_MS` | Base for per-language `/test` and `/submit` defaults | `5000` |
 | `SUBMIT_MAX_TIMEOUT_MS` | Maximum accepted timeout | `60000` |
 | `SUBMIT_COMPILE_TIMEOUT_MS` | Compilation timeout | `30000` |
 | `SUBMIT_DEBUG_TIMEOUT_MS` | Maximum debug session running time | `120000` |
@@ -129,6 +147,31 @@ Dockerfile can produce a combined image and role-specific images.
 |----------|-------------|---------|
 | `MODEL_NAME` | Ollama model for AI features | `qwen2.5-coder:3b` |
 | `XIDE_SERVER_ROLE` | Server role: `full`, `site`, `websocket` | `full` |
+| `DEV_MODE` | Server development mode: `1` enables it, `0` disables it. Demo data is only seeded when `XIDE_SEED_DEMO_DATA=true` as well | `1` |
+
+### DEV_MODE
+
+`DEV_MODE` is read once at server startup, so changing it requires recreating the
+`full-server` container. It defaults to `1` when unset.
+
+| Value | Effect |
+|-------|--------|
+| `1` | Development mode enabled. The demo user (`tester@xide.local` / `test`) is created **only** when `XIDE_SEED_DEMO_DATA=true` as well (`make run-dev-server` sets that flag) |
+| `0` | Development mode disabled. No demo user is created, even with `XIDE_SEED_DEMO_DATA=true` |
+
+To run without the demo user, set `DEV_MODE=0` in `.env` and restart the server:
+
+```bash
+# .env
+DEV_MODE=0
+```
+
+```bash
+make stop-server && make run-server   # or make run-dev-server
+```
+
+The `XIDE_SEED_DEMO_DATA` flag is never enabled by the normal `run-server` stack, so
+production installs never create the demo user regardless of `DEV_MODE`.
 
 ### Server Roles
 
