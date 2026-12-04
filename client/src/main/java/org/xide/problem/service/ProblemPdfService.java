@@ -32,7 +32,7 @@ import org.xide.problem.dto.ProblemDTO;
  * lightweight problem list. Downloads run off the Event Dispatch Thread and every
  * callback is delivered on the EDT.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public final class ProblemPdfService {

@@ -6,7 +6,7 @@ package org.xide.problem.dto;
  *
  * @param id problem id
  * @param title problem title
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public record ProblemDTO(Long id, String title) {

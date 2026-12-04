@@ -11,7 +11,7 @@ import org.xide.problem.ui.StartCompetition;
  * Problems tab panel of the main exam frame. Shows the competition countdown and asks the
  * server how long is left until the competition starts.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public final class Problems extends JPanel {

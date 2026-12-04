@@ -19,7 +19,7 @@ import org.icepdf.ri.util.ViewerPropertiesManager;
  * problem opened, so constructing this panel (for example when the competition starts)
  * stays lightweight and does not block the Event Dispatch Thread.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public class ProblemDetails extends JPanel {

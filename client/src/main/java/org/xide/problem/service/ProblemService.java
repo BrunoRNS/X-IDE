@@ -10,7 +10,7 @@ import org.xide.problem.dto.ProblemDTO;
  * Holds the lightweight problem list received over the WebSocket and notifies listeners
  * when it changes. PDF bytes are handled by {@link ProblemPdfService}.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public final class ProblemService {

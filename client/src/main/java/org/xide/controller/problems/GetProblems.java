@@ -13,7 +13,7 @@ import org.xide.sockets.annotations.WebSocketRoute;
  * Client-side controller receiving the competition countdown and the lightweight problem
  * list from the server.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 @WebSocketController

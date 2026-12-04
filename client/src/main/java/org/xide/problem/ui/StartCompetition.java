@@ -21,7 +21,7 @@ import org.xide.ui.PrimaryButton;
  * rendered inside a rounded {@link Container} and the start button sits below it,
  * unlocking automatically when the countdown reaches zero.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public class StartCompetition extends JPanel {

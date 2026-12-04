@@ -20,7 +20,7 @@ import org.xide.problem.service.ProblemService;
  * Shows the competition problems on the left and the selected problem's PDF on the right,
  * so the countdown stays visible above both.
  *
- * @since v1.0.0
+ * @since v1.1.0
  * @author LuisOtavio13
  */
 public class ListProblems extends JPanel {
