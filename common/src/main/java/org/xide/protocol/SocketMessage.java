@@ -80,4 +80,7 @@ public record SocketMessage(String route, JsonNode payload,
 				requestId);
 	}
 
+	public <T> T getPayload(Class<T> type) {
+		return SocketMessageCodec.fromJsonNode(payload, type);
+	}
 }

@@ -1,5 +1,6 @@
 package org.xide.protocol;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -30,19 +31,34 @@ public class SocketMessageCodec {
 		return in;
 	}
 
-	public static JsonNode toJsonNode(Object value) {
-		return MAPPER.valueToTree(value);
+	public static <T> T fromJsonNode(JsonNode node, Class<T> type) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+
+		try {
+			return MAPPER.treeToValue(node, type);
+		}
+		catch (Exception e) {
+			throw new IllegalArgumentException("Cannot deserialize payload to " + type.getName(), e);
+		}
 	}
 
-	/**
-	 * Converts a JSON tree to a Java value of the given type.
-	 * @param value the JSON tree to convert
-	 * @param type the target type
-	 * @param <T> the target type
-	 * @return the converted value, or {@code null} when {@code value} is {@code null}
-	 */
-	public static <T> T fromJsonNode(JsonNode value, Class<T> type) {
-		return value == null ? null : MAPPER.convertValue(value, type);
+	public static <T> T fromJsonNode(JsonNode node, TypeReference<T> type) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+
+		try {
+			return MAPPER.convertValue(node, type);
+		}
+		catch (Exception e) {
+			throw new IllegalArgumentException("Cannot deserialize payload", e);
+		}
+	}
+
+	public static JsonNode toJsonNode(Object value) {
+		return MAPPER.valueToTree(value);
 	}
 
 }
