@@ -24,8 +24,8 @@ public final class Problems extends JPanel {
 		add(new StartCompetition(), BorderLayout.CENTER);
 
 		try {
-			WebSocketClient.getInstance().sendRequest("/competition/time-to-start", (String) null);
-			WebSocketClient.getInstance().sendRequest("/competition/time-to-end", (String) null);
+			WebSocketClient.getInstance().sendRequest("/competition/time-to-start", "");
+			WebSocketClient.getInstance().sendRequest("/competition/time-to-end", "");
 		}
 		catch (Exception e) {
 			e.printStackTrace();

@@ -104,7 +104,6 @@ public final class ExamIntegrityMonitor {
 
 			Window opposite = windowEvent.getOppositeWindow();
 
-			// Transição entre janelas pertencentes ao próprio X-IDE.
 			if (isClientWindow(opposite)) {
 				return;
 			}
