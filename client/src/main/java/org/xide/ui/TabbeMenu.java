@@ -31,6 +31,7 @@ import org.xide.actions.EndSession;
 import org.xide.ui.menu.About;
 import org.xide.ui.menu.Editor;
 import org.xide.ui.menu.Problems;
+import org.xide.ui.menu.Settings;
 
 /**
  * Main exam panel: header with branding and an "End session" button
@@ -120,6 +121,7 @@ public final class TabbeMenu extends JPanel {
 		addTab("About", new About());
 		addTab("Editor", new Editor());
 		addTab("Problems", new Problems());
+		addTab("Settings", new Settings());
 
 		tabs.addChangeListener(event -> updateTabStyles());
 		updateTabStyles();
