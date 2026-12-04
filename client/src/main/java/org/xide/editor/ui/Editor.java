@@ -20,7 +20,19 @@ import io.simpleide.ui.treefile.Tree;
 import io.simpleide.ui.treefile.TreeFile;
 import io.simpleide.ui.treefile.TreeFileFactory;
 
-public class Editor extends JPanel {
+/**
+ * Editor panel of the exam environment: a file tree of a temporary folder on the left and
+ * the SIMPLE-IDE editor of the selected file on the right.
+ *
+ * <p>
+ * Selecting a file in the tree opens it in the editor area, replacing the previously open
+ * file and keeping its text area registered with the {@link ThemeManager} so theme
+ * changes reach the current file.
+ *
+ * @since v1.1.0
+ * @author LuisOtavio13
+ */
+public final class Editor extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 

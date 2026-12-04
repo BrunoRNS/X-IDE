@@ -15,7 +15,7 @@ import org.xide.editor.ui.LayoutEditor;
  * @since v1.0.0
  * @author LuisOtavio13
  */
-public class Editor extends JPanel implements Scrollable {
+public final class Editor extends JPanel implements Scrollable {
 
 	private static final long serialVersionUID = 1L;
 

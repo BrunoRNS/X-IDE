@@ -1,13 +1,28 @@
 package org.xide.editor.service;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xide.utils.FoldersUtil;
 
-public class Folder implements AutoCloseable {
+/**
+ * Temporary folder that backs the file tree of the editor tab.
+ *
+ * <p>
+ * A fresh directory is created when the folder is instantiated and is removed when the
+ * folder is closed, so files written to the tree do not survive the editor session.
+ *
+ * @since v1.1.0
+ * @author LuisOtavio13
+ */
+public final class Folder implements AutoCloseable {
 
-	private Path tempFolder;
+	private static final Logger LOGGER = LoggerFactory.getLogger(Folder.class);
+
+	private final Path tempFolder;
 
 	public Folder() {
 		this.tempFolder = createTempFolder();
@@ -17,8 +32,8 @@ public class Folder implements AutoCloseable {
 		try {
 			return Files.createTempDirectory("xide");
 		}
-		catch (Exception e) {
-			e.printStackTrace();
+		catch (IOException e) {
+			LOGGER.error("Could not create the temporary folder of the editor", e);
 			return null;
 		}
 	}
@@ -28,12 +43,12 @@ public class Folder implements AutoCloseable {
 			FoldersUtil.deleteFolder(tempFolder);
 		}
 		catch (Exception e) {
-			e.printStackTrace();
+			LOGGER.error("Could not delete the temporary folder {}", tempFolder, e);
 		}
 	}
 
 	@Override
-	public void close() throws Exception {
+	public void close() {
 		if (tempFolder != null) {
 			deleteTempFolder();
 		}
