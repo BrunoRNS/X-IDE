@@ -17,6 +17,10 @@ Requirements: the worker toolchains on ``PATH`` and ``pip install websockets``.
 nsjail is optional; set ``SUBMIT_REQUIRE_NSJAIL=false`` (the default here) to run
 the programs directly when it is not installed.
 
+The self-test binds only loopback and never applies the container firewall, so it
+needs no host network, root or ``sudo``. CI runs it with ``--network none`` inside
+the worker image, which already carries ``python3-websockets``.
+
 Author: BrunoRNS
 """
 
