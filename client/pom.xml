@@ -24,6 +24,12 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.github.pcorless.icepdf</groupId>
+            <artifactId>icepdf-viewer</artifactId>
+            <version>8.0.0</version>
+        </dependency>
+
+        <dependency>
             <groupId>org.xide</groupId>
             <artifactId>common</artifactId>
             <version>${project.version}</version>
