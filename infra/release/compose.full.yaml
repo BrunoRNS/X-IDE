@@ -18,7 +18,7 @@ services:
       SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
       SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
-      - xide-network
+      xide-network: {}
       submit-network:
         ipv4_address: 172.20.0.10
     depends_on:
