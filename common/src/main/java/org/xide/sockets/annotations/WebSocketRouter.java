@@ -19,10 +19,10 @@ import org.xide.protocol.SocketMessageCodec;
 /**
  * Registry and dispatcher for annotated WebSocket routes. {@link #register(Object)}
  * validates and indexes {@link WebSocketRoute} methods of a {@link WebSocketController},
- * resolves parameters (full {@link SocketMessage}, {@link jakarta.websocket.Session}, or
- * {@link org.xide.sockets.annotations.SocketParam}-bound payload fields converted with
- * Jackson), invokes the handler, and wraps non-null results in a response
- * {@link SocketMessage}.
+ * resolves parameters (full {@link SocketMessage}, {@link jakarta.websocket.Session},
+ * {@link org.xide.sockets.annotations.SocketParam}-bound payload fields, or a
+ * {@link org.xide.sockets.annotations.SocketBody}-bound DTO converted with Jackson),
+ * invokes the handler, and wraps non-null results in a response {@link SocketMessage}.
  *
  * @since v1.0.0
  * @author LuisOtavio13
@@ -106,12 +106,13 @@ public class WebSocketRouter {
 		}
 		for (Parameter parameter : method.getParameters()) {
 			if (parameter.getType() == SocketMessage.class || parameter.getType() == Session.class
-					|| parameter.isAnnotationPresent(SocketParam.class)) {
+					|| parameter.isAnnotationPresent(SocketParam.class)
+					|| parameter.isAnnotationPresent(SocketBody.class)) {
 				continue;
 			}
 			throw new IllegalArgumentException(
 					"Route " + path + " on " + controller.getClass().getName() + " parameter '" + parameter.getName()
-							+ "' must be SocketMessage" + " or annotated with @SocketParam");
+							+ "' must be SocketMessage or annotated with @SocketParam or @SocketBody");
 		}
 	}
 
@@ -128,8 +129,12 @@ public class WebSocketRouter {
 				resolvers[i] = (request, session) -> session;
 				continue;
 			}
-			resolvers[i] = new PayloadResolver(parameter.getAnnotation(SocketParam.class).value(),
-					MAPPER.getTypeFactory().constructType(parameter.getParameterizedType()));
+			JavaType type = MAPPER.getTypeFactory().constructType(parameter.getParameterizedType());
+			if (parameter.isAnnotationPresent(SocketBody.class)) {
+				resolvers[i] = new BodyResolver(type);
+				continue;
+			}
+			resolvers[i] = new PayloadResolver(parameter.getAnnotation(SocketParam.class).value(), type);
 		}
 		return resolvers;
 	}
@@ -154,6 +159,29 @@ public class WebSocketRouter {
 						+ " is primitive and cannot be null");
 			}
 			return MAPPER.convertValue(value, type);
+		}
+	}
+
+	/**
+	 * Resolves a handler argument from the whole request payload.
+	 *
+	 * @since v1.0.0
+	 * @author LuisOtavio13
+	 */
+	private record BodyResolver(JavaType type) implements ArgumentResolver {
+		@Override
+		public Object resolve(SocketMessage request, Session session) {
+			JsonNode payload = request.payload();
+			if (payload == null || payload.isNull() || payload.isMissingNode()) {
+				throw new IllegalArgumentException("Missing payload for WebSocket route: " + request.route());
+			}
+			try {
+				return MAPPER.convertValue(payload, type);
+			}
+			catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException(
+						"Cannot bind payload to " + type.toCanonical() + " for WebSocket route: " + request.route(), e);
+			}
 		}
 	}
 

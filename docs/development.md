@@ -65,7 +65,8 @@ WebSocket routes are discovered, not hard-coded in a switch statement:
 - `@WebSocketController` marks a class. It must have a **public no-argument constructor** because the scanner instantiates it through reflection.
 - `@WebSocketRoute("/some/path")` marks a public handler method. The path must be absolute. Set `protectedRoute = true` when a logged-in session is required.
 - `@SocketParam("field")` binds a named field of the message payload to a method parameter.
-- Handler parameters may only be `SocketMessage`, `jakarta.websocket.Session`, or a parameter annotated with `@SocketParam`.
+- `@SocketBody` binds the whole message payload to a DTO parameter; Jackson deserializes the JSON into the declared type (records work).
+- Handler parameters may only be `SocketMessage`, `jakarta.websocket.Session`, or a parameter annotated with `@SocketParam` or `@SocketBody`.
 - `WebSocketScanner` uses ClassGraph to find controllers in the `org.xide` package and registers them in deterministic class-name order. `WebSocketRouter` rejects duplicate routes.
 - `SocketMessageCodec.decode(...)` and `encode(...)` are the only supported ways to translate frames.
 - The router wraps a non-null handler result with `SocketMessage.response(request.route(), ...)`. Returning `null` or `void` means "no reply"; use a push message instead when you need to notify clients.
@@ -87,8 +88,20 @@ public final class ExampleSocketController {
 	public String echo(@SocketParam("message") String message) {
 		return message;
 	}
+
+	@WebSocketRoute("/example/dto")
+	public EchoRequest echoDto(@SocketBody EchoRequest request) {
+		return request;
+	}
+}
+
+public record EchoRequest(String message) {
 }
 ```
+
+To receive a DTO, annotate the parameter with `@SocketBody`: the router converts the
+whole JSON payload to the declared type with Jackson, so records and generic collections
+are supported. A missing or `null` payload fails the request with an error response.
 
 The wire format is the record `SocketMessage(String route, JsonNode payload, boolean response)`. Use its factories (`text`, `response`, `textResponse`) and `SocketMessageCodec.toJsonNode(...)` for payloads. Do not add `type`, `messageId`, or `timestamp` fields: the protocol reference page predates the current record.
 
