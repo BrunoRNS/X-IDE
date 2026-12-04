@@ -1,5 +1,6 @@
 package org.xide.protocol;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,7 +47,7 @@ public class SocketMessageCodec {
 		try {
 			return MAPPER.treeToValue(node, type);
 		}
-		catch (Exception e) {
+		catch (JsonProcessingException | IllegalArgumentException e) {
 			throw new IllegalArgumentException("Cannot deserialize payload to " + type.getName(), e);
 		}
 	}
@@ -59,7 +60,7 @@ public class SocketMessageCodec {
 		try {
 			return MAPPER.convertValue(node, type);
 		}
-		catch (Exception e) {
+		catch (IllegalArgumentException e) {
 			throw new IllegalArgumentException("Cannot deserialize payload", e);
 		}
 	}

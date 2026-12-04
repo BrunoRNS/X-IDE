@@ -18,9 +18,8 @@ Set `DB_HOST` in `.env` to the hostname or IP of that database before starting.
 bash run.sh
 ```
 
-On Windows, use `run.cmd` or `run.ps1`. The launcher loads the image archive that
-matches your Docker architecture, copies `.env.example` to `.env` on first run, and
-starts the stack.
+On Windows, use `run.cmd` or `run.ps1`. The launcher pulls the server image from
+the registry, copies `.env.example` to `.env` on first run, and starts the stack.
 
 Edit `.env` before the first start: set `DB_HOST` and replace `DB_PASSWORD` and
 `DB_ROOT_PASSWORD`. `BIND_ADDRESS=0.0.0.0` allows students on the LAN to connect;
@@ -32,10 +31,8 @@ self-signed; verify the SHA-256 fingerprint printed by
 
 ## Images
 
-- `image-server-linux-amd64.tar`
-- `image-server-linux-arm64.tar`
-
-Load an archive manually with `docker load -i <archive>`.
+The launcher pulls `${XIDE_SERVER_IMAGE:-luisotavio13/xide:latest}` from the
+registry. Override `XIDE_SERVER_IMAGE` in `.env` to use your own registry.
 
 ## Stop
 

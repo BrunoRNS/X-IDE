@@ -1,9 +1,11 @@
 package org.xide.http.controllers;
 
+import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
@@ -47,7 +49,7 @@ public class ClassController {
 
 		String url() {
 			String host = ip.contains(":") && !ip.startsWith("[") ? "[" + ip + "]" : ip;
-			return "http://" + host + ":" + port;
+			return ClassService.scheme() + "://" + host + ":" + port;
 		}
 
 	}
@@ -63,7 +65,7 @@ public class ClassController {
 		}
 
 		List<UploadedFile> files = ctx.uploadedFiles("files");
-		if (files == null || files.isEmpty()) {
+		if (files.isEmpty()) {
 			ctx.status(400).json(Map.of("error", "Choose a folder with at least one file."));
 			return;
 		}
@@ -79,8 +81,12 @@ public class ClassController {
 
 			ctx.json(room.toJson());
 		}
+		catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "Could not host classroom (IOException) " + id, e);
+			ctx.status(500).json(Map.of("error", "Could not host this folder."));
+		}
 		catch (Exception e) {
-			LOGGER.log(Level.SEVERE, "Could not host classroom " + id, e);
+			LOGGER.log(Level.SEVERE, "Could not host classroom (Exception) " + id, e);
 			ctx.status(500).json(Map.of("error", "Could not host this folder."));
 		}
 	}
@@ -204,8 +210,11 @@ public class ClassController {
 				}
 			}
 		}
+		catch (SocketException e) {
+			LOGGER.log(Level.FINE, "Could not detect a LAN address (SocketException) ", e);
+		}
 		catch (Exception e) {
-			LOGGER.log(Level.FINE, "Could not detect a LAN address", e);
+			LOGGER.log(Level.FINE, "Could not detect a LAN address (Exception) ", e);
 		}
 		return null;
 	}

@@ -7,6 +7,7 @@ services:
   full-server:
     environment:
       XIDE_DEV_RESOURCES: /opt/xide/resources
+      # DEV_MODE defaults to 1 in infra/compose.yaml and can be set to 0 in .env.
       XIDE_SEED_DEMO_DATA: "true"
     volumes:
       - ../server/src/main/resources:/opt/xide/resources:ro

@@ -24,19 +24,21 @@ env:
 
 jobs:
   code-quality:
-    name: Code quality · Spring Java Format
+    name: Code quality · lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: '17'
           cache: maven
 
-      - name: Validate code formatting
-        run: ./mvnw -B -ntp validate
+      # make lint runs everything the local check does: LF line endings, import
+      # order (JavaImportFormatter) and Spring Java Format across all modules.
+      - name: Lint (line endings, imports, formatting)
+        run: make lint
 
   unit-tests:
     name: Unit tests · ${{ matrix.module }} · ${{ matrix.os }}
@@ -57,9 +59,9 @@ jobs:
           - server
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: '17'

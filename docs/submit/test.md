@@ -29,7 +29,7 @@ correlated response.
 | `memoryMb` | no | Memory limit override; defaults to the worker configuration. |
 
 When `timeoutMs` is omitted, the worker scales its `SUBMIT_DEFAULT_TIMEOUT_MS` base
-(2000 ms by default): C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python 2×, Groovy 3× and
+(5000 ms by default): C/C++/Go/Rust use 1×, Java/C#/JavaScript/Python 2×, Groovy 3× and
 Kotlin 4×. An explicit timeout from the server takes precedence, subject to the configured
 maximum.
 

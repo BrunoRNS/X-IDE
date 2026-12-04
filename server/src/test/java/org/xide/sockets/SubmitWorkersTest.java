@@ -1,8 +1,6 @@
 package org.xide.sockets;
 
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -29,6 +27,7 @@ import org.xide.protocol.SocketMessageCodec;
 class SubmitWorkersTest {
 
 	@AfterEach
+	@SuppressWarnings("unused")
 	void reset() {
 		SubmitWorkers.reset();
 	}

@@ -23,11 +23,11 @@ import org.xide.problem.service.ProblemService;
  * @since v1.1.0
  * @author LuisOtavio13
  */
-public class ListProblems extends JPanel {
+public final class ListProblems extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	private final PropertyChangeListener listener;
+	private final transient PropertyChangeListener listener;
 
 	private final DefaultListModel<ProblemDTO> model = new DefaultListModel<>();
 

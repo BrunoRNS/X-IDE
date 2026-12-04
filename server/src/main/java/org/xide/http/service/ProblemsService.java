@@ -17,7 +17,7 @@ import io.javalin.util.FileUtil;
  * @since v1.0.0
  * @author LuisOtavio13
  */
-public class ProblensService {
+public class ProblemsService {
 
 	private static final String UPLOADS_DIRECTORY_PROPERTY = "xide.uploads.dir";
 

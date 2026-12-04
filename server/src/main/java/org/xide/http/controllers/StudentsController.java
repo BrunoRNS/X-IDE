@@ -95,7 +95,7 @@ public class StudentsController {
 			}
 		}
 		catch (Exception e) {
-			e.printStackTrace();
+			LOGGER.log(Level.SEVERE, "Could not update user " + id, e);
 			ctx.status(500);
 		}
 	}
