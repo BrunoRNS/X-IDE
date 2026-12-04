@@ -361,6 +361,11 @@ compile errors, timeouts, and O(n)/O(n^2) expected outputs; `/test` confirms tha
 reported duration is user CPU time, not wall time. The server accepts one worker connection
 at a time, so use the combined worker or one isolated role, not both.
 
+The test targets never call `sudo` and never change the host network. The worker self-test
+runs inside the image with `--network none`: its fake server and the worker both use the
+container loopback, and the egress firewall is applied only by the image entrypoint, never
+by the test harness.
+
 Inside the container the worker runs as root only to create namespaces; every executed
 program runs as UID/GID 65534 under `nsjail` (both outside and inside the user namespace,
 so `RLIMIT_NPROC` is enforced). The execute profile has no external network. The container
