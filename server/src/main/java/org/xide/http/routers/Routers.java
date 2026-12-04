@@ -82,6 +82,10 @@ public class Routers {
 			ProblensController.deleteProblemById(ctx);
 		});
 
+		config.routes.get("/competition/problems/{id}/pdf", (ctx) -> {
+			CompetitionController.problemPdf(ctx);
+		});
+
 		config.routes.post("/competition/start", (ctx) -> {
 			CompetitionController.start(ctx);
 		});
