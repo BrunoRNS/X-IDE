@@ -27,7 +27,13 @@ public final class Container extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	private static final Parser PARSER = Parser.builder().build();
+
+	private static final HtmlRenderer RENDERER = HtmlRenderer.builder().build();
+
 	private final Color color;
+
+	private final Color textColor;
 
 	private final JEditorPane editor;
 
@@ -37,30 +43,41 @@ public final class Container extends JPanel {
 
 	public Container(String markdown, Color color, Color textColor) {
 		this.color = color;
+		this.textColor = textColor;
 		setLayout(new BorderLayout());
 		setOpaque(false);
 
-		Parser parser = Parser.builder().build();
-		Node document = parser.parse(markdown);
-		HtmlRenderer renderer = HtmlRenderer.builder().build();
-		String html = renderer.render(document);
+		editor = new JEditorPane("text/html", "");
+		editor.setEditable(false);
+		editor.setOpaque(false);
+		editor.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+
+		add(editor, BorderLayout.CENTER);
+		setMarkdown(markdown);
+	}
+
+	/**
+	 * Replaces the rendered Markdown content without recreating the container.
+	 * @param markdown new Markdown content
+	 */
+	public void setMarkdown(String markdown) {
+		Node document = PARSER.parse(markdown);
+		String html = RENDERER.render(document);
 
 		String fullHtml = "<html><body style='color:" + toHex(textColor)
 				+ "; font-family:sans-serif; font-size:13px; margin:0;'>" + html + "</body></html>";
 
-		editor = new JEditorPane("text/html", fullHtml);
-		editor.setEditable(false);
-		editor.setOpaque(false);
-		editor.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+		editor.setText(fullHtml);
 		editor.setCaretPosition(0);
-		add(editor, BorderLayout.CENTER);
+		revalidate();
+		repaint();
 	}
 
 	private static boolean isLight(Color background) {
 		return (0.299 * background.getRed() + 0.587 * background.getGreen() + 0.114 * background.getBlue()) > 160;
 	}
 
-	private String toHex(Color value) {
+	private static String toHex(Color value) {
 		return String.format("#%02x%02x%02x", value.getRed(), value.getGreen(), value.getBlue());
 	}
 
