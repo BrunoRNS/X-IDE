@@ -53,6 +53,14 @@ make run-server
 Open `https://localhost:8443/` (or `https://<LAN-IP>:8443/` from another device).  
 The certificate is self-signed — verify the SHA-256 fingerprint printed at startup before accepting.
 
+For a local manual exam with the Ogro statement and a separate server/database/submit
+worker, run `make run-ogro-test`. Its published ports bind to localhost, and it starts the
+desktop client with the configured test credentials prefilled; the exam duration begins
+at the first successful login. Configure the default account, allowed languages and
+duration with the `XIDE_OGRO_*` values in `.env`. Per-language execution limits use the
+same `SUBMIT_DEFAULT_TIMEOUT_MS` and `SUBMIT_MAX_TIMEOUT_MS` settings as the worker.
+Stop only this stack with `make stop-ogro-test`.
+
 ## Architecture
 
 ```mermaid
