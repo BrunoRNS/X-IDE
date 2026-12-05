@@ -12,6 +12,16 @@
     </parent>
 
     <repositories>
+        <!--
+            Central is declared first on purpose: JitPack answers requests for
+            coordinates it does not host with an empty 200 response, and Maven caches
+            those empty POM/JAR files as valid artifacts. Looking in Central before
+            JitPack keeps such artifacts from ever being requested from JitPack.
+        -->
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
