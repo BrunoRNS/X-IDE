@@ -4,13 +4,14 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -20,9 +21,11 @@ import javax.swing.Scrollable;
 
 import org.xide.config.CodeExamples;
 import org.xide.ui.Container;
+import org.xide.ui.ThemeBorder;
 
 import io.simpleide.api.Editors;
 import io.simpleide.ui.editor.Editor;
+import io.simpleide.ui.menubar.ThemeManager;
 import io.simpleide.ui.treefile.TypeFile;
 
 /**
@@ -38,8 +41,6 @@ public final class About extends JPanel implements Scrollable {
 	private static final Color WELCOME_COLOR = new Color(255, 241, 242);
 
 	private static final Color TEXT_COLOR = new Color(34, 41, 52);
-
-	private static final Color MUTED_COLOR = new Color(103, 113, 128);
 
 	private static final Color INTEGRITY_COLOR = new Color(255, 225, 229);
 
@@ -59,13 +60,13 @@ public final class About extends JPanel implements Scrollable {
 
 	private static final long serialVersionUID = 1L;
 
+	private final List<Editor> codeEditors = new ArrayList<>();
+
 	public About() {
 		super(new GridBagLayout());
-		setBackground(Color.WHITE);
 		setBorder(BorderFactory.createEmptyBorder());
 
 		JPanel content = new JPanel(new GridBagLayout());
-		content.setBackground(Color.WHITE);
 		content.setMaximumSize(new Dimension(1100, Integer.MAX_VALUE));
 		addContentRow(content, new Container(WELCOME_TEXT, WELCOME_COLOR, TEXT_COLOR), 0);
 		addContentRow(content, section("Supported languages", createLanguageCards()), 1);
@@ -122,17 +123,17 @@ public final class About extends JPanel implements Scrollable {
 
 	private void addLanguage(JPanel parent, String name, String code, TypeFile typeFile) {
 		JPanel container = new JPanel(new BorderLayout(0, 5));
-		container.setBackground(Color.WHITE);
-		container.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(226, 231, 238)),
+		container.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(1, 1, 1, 1),
 				BorderFactory.createEmptyBorder(6, 6, 6, 6)));
 
 		JLabel title = new JLabel(name);
-		title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
 		title.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
 
 		Editor editor = Editors.create(code);
 		editor.setEditable(false);
 		editor.setSyntaxStyle(typeFile);
+		ThemeManager.getInstance().register(editor);
+		codeEditors.add(editor);
 		var codePane = Editors.scrollPane(editor);
 		codePane.setPreferredSize(new Dimension(320, 132));
 		codePane.setMinimumSize(new Dimension(0, 110));
@@ -219,8 +220,6 @@ public final class About extends JPanel implements Scrollable {
 		section.setBorder(BorderFactory.createEmptyBorder(24, 0, 0, 0));
 
 		JLabel heading = new JLabel(title);
-		heading.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-		heading.setForeground(TEXT_COLOR);
 
 		section.add(heading, BorderLayout.NORTH);
 		section.add(body, BorderLayout.CENTER);
@@ -230,15 +229,10 @@ public final class About extends JPanel implements Scrollable {
 
 	private JPanel card(String title, String details) {
 		JPanel card = new JPanel(new BorderLayout(0, 6));
-		card.setBackground(Color.WHITE);
-		card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(226, 231, 238)),
+		card.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(1, 1, 1, 1),
 				BorderFactory.createEmptyBorder(12, 14, 12, 14)));
 		JLabel name = new JLabel(title);
-		name.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-		name.setForeground(TEXT_COLOR);
 		JTextArea description = new JTextArea(details);
-		description.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-		description.setForeground(MUTED_COLOR);
 		description.setOpaque(false);
 		description.setEditable(false);
 		description.setFocusable(false);
@@ -248,6 +242,13 @@ public final class About extends JPanel implements Scrollable {
 		card.add(description, BorderLayout.CENTER);
 		card.setMinimumSize(new Dimension(0, 64));
 		return card;
+	}
+
+	public void close() {
+		for (Editor editor : codeEditors) {
+			ThemeManager.getInstance().unregister(editor);
+		}
+		codeEditors.clear();
 	}
 
 	@Override

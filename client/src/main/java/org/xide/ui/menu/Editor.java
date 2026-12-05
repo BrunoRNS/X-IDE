@@ -19,9 +19,16 @@ public final class Editor extends JPanel implements Scrollable {
 
 	private static final long serialVersionUID = 1L;
 
+	private final LayoutEditor layoutEditor;
+
 	public Editor() {
 		super(new BorderLayout());
-		add(new LayoutEditor(), BorderLayout.CENTER);
+		layoutEditor = new LayoutEditor();
+		add(layoutEditor, BorderLayout.CENTER);
+	}
+
+	public void close() {
+		layoutEditor.close();
 	}
 
 	@Override

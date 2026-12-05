@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.xide.language.debug.DebugControl;
 
@@ -22,6 +24,8 @@ import io.simpleide.dap.DapSession;
  * @author BrunoRNS
  */
 public final class DebugSessions {
+
+	private static final Logger LOGGER = Logger.getLogger(DebugSessions.class.getName());
 
 	private static final DebugSessions INSTANCE = new DebugSessions();
 
@@ -99,7 +103,7 @@ public final class DebugSessions {
 				handle.session().close();
 			}
 			catch (RuntimeException ignored) {
-				continue;
+				LOGGER.log(Level.FINER, "Failed to close session: {0}", ignored.getMessage());
 			}
 		}
 		sessions.clear();

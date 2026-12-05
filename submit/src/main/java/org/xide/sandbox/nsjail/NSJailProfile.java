@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.xide.config.SubmitConfig;
 
@@ -27,6 +29,8 @@ import org.xide.config.SubmitConfig;
  * @author BrunoRNS
  */
 public final class NSJailProfile implements AutoCloseable {
+
+	private static final Logger LOGGER = Logger.getLogger(NSJailProfile.class.getName());
 
 	/**
 	 * Profile kind.
@@ -209,7 +213,7 @@ public final class NSJailProfile implements AutoCloseable {
 			Files.deleteIfExists(configFile);
 		}
 		catch (IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to delete config file: {0}", ignored.getMessage());
 		}
 	}
 

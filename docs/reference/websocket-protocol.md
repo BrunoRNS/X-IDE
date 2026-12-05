@@ -124,17 +124,25 @@ Returns the number of seconds until the competition ends, `-1` when no end date 
 configured, or `0` once the end time has passed.
 
 #### `/competition/problem/list`
-Requires a logged-in session and a competition that has already started. Returns only the
-problem ids and titles:
+Requires a logged-in session and a competition that has already started. Returns the
+problem ids and titles plus the distinct languages permitted by at least one problem.
+Each language contains its stable id, display name, and source-file extension:
 
 ```json
-[
-  { "id": 1, "title": "Sum" },
-  { "id": 2, "title": "Shortest Path" }
-]
+{
+  "problems": [
+    { "id": 1, "title": "Sum" },
+    { "id": 2, "title": "Shortest Path" }
+  ],
+  "allowedLanguages": [
+    { "id": "java", "displayName": "Java", "fileExtension": ".java" },
+    { "id": "python", "displayName": "Python 3", "fileExtension": ".py" }
+  ]
+}
 ```
 
-PDF bytes are not sent over the WebSocket. Download them on demand from
+If the competition has not started yet, both arrays are empty. PDF bytes are not sent over
+the WebSocket. Download them on demand from
 `GET /competition/problems/{id}/pdf` (`application/pdf`). That endpoint also requires a
 started competition and only serves problems that belong to it. Clients should cache the
 downloaded PDFs and fetch each one only when the student opens it.

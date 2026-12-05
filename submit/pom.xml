@@ -54,12 +54,12 @@
         is much larger than the worker itself.
         -->
         <dependency>
-            <groupId>com.github.BrunoRNS.SIMPLE-IDE</groupId>
-            <artifactId>simpleide</artifactId>
+            <groupId>com.github.BrunoRNS</groupId>
+            <artifactId>SIMPLE-IDE</artifactId>
             <version>${simpleide.version}</version>
             <exclusions>
                 <exclusion>
-                    <groupId>*</groupId>
+                    <groupId>org.openjfx</groupId>
                     <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
