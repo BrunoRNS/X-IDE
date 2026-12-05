@@ -162,6 +162,9 @@ Standalone shaded JAR (`client/target/client-all.jar`):
 - **Pin Storage**: `~/.xide/trusted-certificates.properties`
 - **Automation Support**: `XIDE_TLS_FINGERPRINT` environment variable
 - **Message Format**: Uses `SocketMessage` protocol from common module
+- **Workspace**: Temporary `My Workspace` with file types limited to languages allowed by the active competition
+- **Editor and LSP**: Embeds SIMPLE-IDE; supported language servers are installed and launched locally by its LSP manager, with local syntax support as fallback
+- **Appearance**: SIMPLE-IDE theme and UI/editor font preferences apply to the exam window and embedded code examples
 
 ## Module Structure
 

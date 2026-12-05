@@ -4,6 +4,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import jakarta.websocket.Session;
+import org.xide.dev.ogro.OgroTestBootstrap;
 import org.xide.models.User;
 import org.xide.repository.UserRepo;
 import org.xide.sockets.ClientSessions;
@@ -86,6 +87,7 @@ public class LoginSocketController {
 			if (session != null) {
 				ClientSessions.registerLogin(user, session);
 			}
+			OgroTestBootstrap.startCompetitionAfterLogin();
 			LOGGER.info("Login success");
 			return new Dto("sucess");
 		}

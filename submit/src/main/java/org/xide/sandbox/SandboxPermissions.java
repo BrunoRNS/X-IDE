@@ -11,6 +11,8 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import io.simpleide.language.AbstractLanguage;
@@ -31,6 +33,8 @@ import io.simpleide.language.jvmbytecode.AbstractBytecodeLanguage;
  * @author BrunoRNS
  */
 public final class SandboxPermissions {
+
+	private final static Logger LOGGER = Logger.getLogger(SandboxPermissions.class.getName());
 
 	private static final Set<PosixFilePermission> DIRECTORY_PERMISSIONS = EnumSet.of(PosixFilePermission.OWNER_READ,
 			PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_READ,
@@ -76,7 +80,7 @@ public final class SandboxPermissions {
 			}
 		}
 		catch (IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to make writable: {0}", ignored.getMessage());
 		}
 	}
 
@@ -100,7 +104,8 @@ public final class SandboxPermissions {
 			Files.setPosixFilePermissions(path, permissions);
 		}
 		catch (UnsupportedOperationException | IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to set permissions for {0}: {1}",
+					new Object[] { path, ignored.getMessage() });
 		}
 	}
 
@@ -164,7 +169,7 @@ public final class SandboxPermissions {
 			}
 		}
 		catch (IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to delete recursively: {0}", ignored.getMessage());
 		}
 	}
 
@@ -177,7 +182,7 @@ public final class SandboxPermissions {
 			Files.deleteIfExists(path);
 		}
 		catch (IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to delete: {0}", ignored.getMessage());
 		}
 	}
 
