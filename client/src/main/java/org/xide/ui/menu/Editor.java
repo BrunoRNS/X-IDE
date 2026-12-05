@@ -1,6 +1,13 @@
 package org.xide.ui.menu;
 
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Rectangle;
+
 import javax.swing.JPanel;
+import javax.swing.Scrollable;
+
+import org.xide.editor.ui.LayoutEditor;
 
 /**
  * Placeholder panel for the "Editor" tab of the main exam frame.
@@ -8,8 +15,38 @@ import javax.swing.JPanel;
  * @since v1.0.0
  * @author LuisOtavio13
  */
-public class Editor extends JPanel {
+public final class Editor extends JPanel implements Scrollable {
 
 	private static final long serialVersionUID = 1L;
+
+	public Editor() {
+		super(new BorderLayout());
+		add(new LayoutEditor(), BorderLayout.CENTER);
+	}
+
+	@Override
+	public Dimension getPreferredScrollableViewportSize() {
+		return getPreferredSize();
+	}
+
+	@Override
+	public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+		return 16;
+	}
+
+	@Override
+	public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+		return Math.max(16, visibleRect.height - 16);
+	}
+
+	@Override
+	public boolean getScrollableTracksViewportWidth() {
+		return true;
+	}
+
+	@Override
+	public boolean getScrollableTracksViewportHeight() {
+		return true;
+	}
 
 }
