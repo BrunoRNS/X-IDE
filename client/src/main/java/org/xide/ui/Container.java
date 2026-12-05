@@ -31,21 +31,19 @@ public final class Container extends JPanel {
 
 	private static final HtmlRenderer RENDERER = HtmlRenderer.builder().build();
 
-	private final Color color;
-
-	private final Color textColor;
-
 	private final JEditorPane editor;
+
+	private String markdown;
 
 	public Container(String markdown, Color color) {
 		this(markdown, color, isLight(color) ? new Color(34, 41, 52) : Color.WHITE);
 	}
 
 	public Container(String markdown, Color color, Color textColor) {
-		this.color = color;
-		this.textColor = textColor;
 		setLayout(new BorderLayout());
 		setOpaque(false);
+		setBackground(color);
+		setForeground(textColor);
 
 		editor = new JEditorPane("text/html", "");
 		editor.setEditable(false);
@@ -61,16 +59,29 @@ public final class Container extends JPanel {
 	 * @param markdown new Markdown content
 	 */
 	public void setMarkdown(String markdown) {
+		this.markdown = markdown == null ? "" : markdown;
+		renderMarkdown();
+		revalidate();
+		repaint();
+	}
+
+	private void renderMarkdown() {
 		Node document = PARSER.parse(markdown);
 		String html = RENDERER.render(document);
 
-		String fullHtml = "<html><body style='color:" + toHex(textColor)
-				+ "; font-family:sans-serif; font-size:13px; margin:0;'>" + html + "</body></html>";
+		String fullHtml = "<html><body style='color:" + toHex(getForeground()) + "; margin:0;'>" + html
+				+ "</body></html>";
 
 		editor.setText(fullHtml);
 		editor.setCaretPosition(0);
-		revalidate();
-		repaint();
+	}
+
+	@Override
+	public void setForeground(Color foreground) {
+		super.setForeground(foreground);
+		if (editor != null && markdown != null) {
+			renderMarkdown();
+		}
 	}
 
 	private static boolean isLight(Color background) {
@@ -87,7 +98,7 @@ public final class Container extends JPanel {
 		Graphics2D gr = (Graphics2D) g;
 		gr.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-		gr.setColor(color);
+		gr.setColor(getBackground());
 		RoundRectangle2D.Double ret = new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20);
 		gr.fill(ret);
 

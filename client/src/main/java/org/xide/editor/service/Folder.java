@@ -12,8 +12,8 @@ import org.xide.utils.FoldersUtil;
  * Temporary folder that backs the file tree of the editor tab.
  *
  * <p>
- * A fresh directory is created when the folder is instantiated and is removed when the
- * folder is closed, so files written to the tree do not survive the editor session.
+ * A fresh temporary directory containing the user-facing {@code My Workspace} directory
+ * is created for each session and removed when the folder is closed.
  *
  * @since v1.1.0
  * @author LuisOtavio13
@@ -24,17 +24,21 @@ public final class Folder implements AutoCloseable {
 
 	private final Path tempFolder;
 
-	public Folder() {
-		this.tempFolder = createTempFolder();
-	}
+	private final Path workspaceFolder;
 
-	private Path createTempFolder() {
+	public Folder() throws IOException {
+		tempFolder = Files.createTempDirectory("xide");
 		try {
-			return Files.createTempDirectory("xide");
+			workspaceFolder = Files.createDirectory(tempFolder.resolve("My Workspace"));
 		}
 		catch (IOException e) {
-			LOGGER.error("Could not create the temporary folder of the editor", e);
-			return null;
+			try {
+				FoldersUtil.deleteFolder(tempFolder);
+			}
+			catch (Exception cleanupError) {
+				e.addSuppressed(cleanupError);
+			}
+			throw e;
 		}
 	}
 
@@ -55,7 +59,7 @@ public final class Folder implements AutoCloseable {
 	}
 
 	public Path getTempFolder() {
-		return tempFolder;
+		return workspaceFolder;
 	}
 
 }
