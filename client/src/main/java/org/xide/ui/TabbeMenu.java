@@ -2,9 +2,7 @@ package org.xide.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -24,7 +22,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
-import javax.swing.border.MatteBorder;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 
 import org.xide.actions.EndSession;
@@ -32,6 +29,9 @@ import org.xide.ui.menu.About;
 import org.xide.ui.menu.Editor;
 import org.xide.ui.menu.Problems;
 import org.xide.ui.menu.Settings;
+
+import io.simpleide.ui.ThemePalette;
+import io.simpleide.ui.menubar.ThemeManager;
 
 /**
  * Main exam panel: header with branding and an "End session" button
@@ -45,31 +45,25 @@ public final class TabbeMenu extends JPanel {
 
 	public static final Color ACCENT_COLOR = new Color(210, 28, 43);
 
-	private static final Color TEXT_COLOR = new Color(34, 41, 52);
-
-	private static final Color MUTED_COLOR = new Color(103, 113, 128);
-
-	private static final Color DIVIDER_COLOR = new Color(226, 231, 238);
-
-	private static final Color HOVER_COLOR = new Color(245, 247, 250);
-
-	private static final Font TAB_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
-
 	private static final long serialVersionUID = 1L;
 
 	private final JTabbedPane tabs = new JTabbedPane();
 
+	private About aboutPage;
+
+	private Editor editorPage;
+
+	private Settings settingsPage;
+
 	public TabbeMenu() {
 		super(new BorderLayout());
-		setBackground(Color.WHITE);
 		add(createHeader(), BorderLayout.NORTH);
 		add(createTabs(), BorderLayout.CENTER);
 	}
 
 	private JPanel createHeader() {
 		JPanel header = new JPanel(new BorderLayout());
-		header.setBackground(Color.WHITE);
-		header.setBorder(BorderFactory.createCompoundBorder(new MatteBorder(0, 0, 1, 0, DIVIDER_COLOR),
+		header.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(0, 0, 1, 0),
 				BorderFactory.createEmptyBorder(12, 20, 12, 20)));
 
 		JPanel brand = new JPanel();
@@ -83,12 +77,8 @@ public final class TabbeMenu extends JPanel {
 		names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
 
 		JLabel title = new JLabel("X-IDE");
-		title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-		title.setForeground(TEXT_COLOR);
 
 		JLabel subtitle = new JLabel("Exam environment");
-		subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
-		subtitle.setForeground(MUTED_COLOR);
 
 		names.add(title);
 		names.add(Box.createVerticalStrut(2));
@@ -113,53 +103,45 @@ public final class TabbeMenu extends JPanel {
 
 	private JTabbedPane createTabs() {
 		tabs.setUI(new ModernTabbedPaneUI());
-		tabs.setBackground(Color.WHITE);
-		tabs.setForeground(TEXT_COLOR);
-		tabs.setFont(TAB_FONT);
 		tabs.setBorder(BorderFactory.createEmptyBorder());
 
-		addTab("About", new About());
-		addTab("Editor", new Editor());
+		aboutPage = new About();
+		addTab("About", aboutPage);
+		editorPage = new Editor();
+		addTab("Editor", editorPage);
 		addTab("Problems", new Problems());
-		addTab("Settings", new Settings());
+		settingsPage = new Settings();
+		addTab("Settings", settingsPage);
 
-		tabs.addChangeListener(event -> updateTabStyles());
-		updateTabStyles();
 		return tabs;
 	}
 
 	private void addTab(String title, JComponent page) {
-		page.setBackground(Color.WHITE);
 		page.setOpaque(true);
 		page.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
 		JScrollPane scroll = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 				JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
-		scroll.getViewport().setBackground(Color.WHITE);
-
 		tabs.addTab(title, scroll);
 		int index = tabs.getTabCount() - 1;
 
 		JLabel label = new JLabel(title, SwingConstants.CENTER);
-		label.setFont(TAB_FONT);
-		label.setForeground(MUTED_COLOR);
 		label.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
 		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		tabs.setTabComponentAt(index, label);
 	}
 
-	private void updateTabStyles() {
-		int selectedIndex = tabs.getSelectedIndex();
-		for (int i = 0; i < tabs.getTabCount(); i++) {
-			Component component = tabs.getTabComponentAt(i);
-			if (component instanceof JLabel label) {
-				boolean selected = i == selectedIndex;
-				label.setFont(selected ? TAB_FONT.deriveFont(Font.BOLD) : TAB_FONT);
-				label.setForeground(selected ? TEXT_COLOR : MUTED_COLOR);
-			}
+	public void close() {
+		if (aboutPage != null) {
+			aboutPage.close();
 		}
-		tabs.repaint();
+		if (editorPage != null) {
+			editorPage.close();
+		}
+		if (settingsPage != null) {
+			settingsPage.close();
+		}
 	}
 
 	private ImageIcon loadLogo(int height) {
@@ -183,6 +165,10 @@ public final class TabbeMenu extends JPanel {
 	 */
 	private static final class ModernTabbedPaneUI extends BasicTabbedPaneUI {
 
+		private ThemePalette palette() {
+			return ThemeManager.getInstance().currentPalette();
+		}
+
 		@Override
 		protected void installDefaults() {
 			super.installDefaults();
@@ -201,9 +187,9 @@ public final class TabbeMenu extends JPanel {
 			int height = maxTabHeight + tabAreaInsets.top + tabAreaInsets.bottom;
 
 			Graphics2D background = (Graphics2D) graphics.create();
-			background.setColor(Color.WHITE);
+			background.setColor(palette().tabBackground());
 			background.fillRect(x, y, width, height);
-			background.setColor(DIVIDER_COLOR);
+			background.setColor(palette().border());
 			background.drawLine(x, y + height - 1, x + width - 1, y + height - 1);
 			background.dispose();
 
@@ -214,7 +200,7 @@ public final class TabbeMenu extends JPanel {
 				if (bounds != null && bounds.width > 28) {
 					Graphics2D underline = (Graphics2D) graphics.create();
 					underline.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-					underline.setColor(ACCENT_COLOR);
+					underline.setColor(palette().tabUnderline());
 					underline.fillRoundRect(bounds.x + 20, bounds.y + bounds.height - 8, bounds.width - 40, 3, 3, 3);
 					underline.dispose();
 				}
@@ -227,7 +213,7 @@ public final class TabbeMenu extends JPanel {
 			if (!isSelected && getRolloverTab() == tabIndex) {
 				Graphics2D hover = (Graphics2D) graphics.create();
 				hover.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-				hover.setColor(HOVER_COLOR);
+				hover.setColor(palette().buttonHoverBackground());
 				hover.fillRoundRect(x + 4, y + 2, width - 8, height - 4, 10, 10);
 				hover.dispose();
 			}

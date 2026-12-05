@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -23,9 +22,11 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.CompoundBorder;
-import javax.swing.border.LineBorder;
 
 import org.xide.actions.Login;
+import org.xide.ui.ThemeBorder;
+
+import io.simpleide.ui.menubar.ThemeManager;
 
 /**
  * Swing login frame asking for email and password before entering the exam. Wires the
@@ -42,20 +43,6 @@ public final class LoginFrame extends JFrame {
 
 	private static final char PASSWORD_ECHO_CHAR = '\u2022';
 
-	private static final Color BACKGROUND_COLOR = new Color(241, 244, 249);
-
-	private static final Color CARD_BORDER_COLOR = new Color(222, 227, 235);
-
-	private static final Color FIELD_BORDER_COLOR = new Color(202, 210, 222);
-
-	private static final Color ERROR_COLOR = new Color(190, 40, 50);
-
-	private static final Color TEXT_COLOR = new Color(34, 41, 52);
-
-	private static final Color MUTED_COLOR = new Color(103, 113, 128);
-
-	private static final Color ACCENT_COLOR = new Color(210, 28, 43);
-
 	private JTextField email;
 
 	private JPasswordField password;
@@ -67,28 +54,46 @@ public final class LoginFrame extends JFrame {
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		setResizable(false);
 		createContent();
+		applyTheme();
 		finishLayout();
+	}
+
+	private void applyTheme() {
+		ThemeManager.getInstance().register(this);
 	}
 
 	private void createContent() {
 		JPanel background = createBackground();
 		background.add(createCard(), BorderLayout.CENTER);
 		setContentPane(background);
+		prefillOgroTestCredentials();
+	}
+
+	private void prefillOgroTestCredentials() {
+		if (!"true".equalsIgnoreCase(System.getenv("XIDE_OGRO_TEST_ENABLED"))) {
+			return;
+		}
+		String testEmail = System.getenv("XIDE_OGRO_USER_EMAIL");
+		String testPassword = System.getenv("XIDE_OGRO_USER_PASSWORD");
+		if (testEmail != null && !testEmail.isBlank()) {
+			email.setText(testEmail);
+		}
+		if (testPassword != null && !testPassword.isBlank()) {
+			password.setText(testPassword);
+		}
 	}
 
 	private JPanel createBackground() {
 		JPanel background = new JPanel(new BorderLayout());
-		background.setBackground(BACKGROUND_COLOR);
 		background.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
 		return background;
 	}
 
 	private JPanel createCard() {
 		JPanel card = new JPanel();
-		card.setBackground(Color.WHITE);
 		card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-		card.setBorder(new CompoundBorder(new LineBorder(CARD_BORDER_COLOR, 1, true),
-				BorderFactory.createEmptyBorder(24, 32, 28, 32)));
+		card.setBorder(
+				new CompoundBorder(new ThemeBorder(1, 1, 1, 1), BorderFactory.createEmptyBorder(24, 32, 28, 32)));
 
 		card.add(createLogo());
 		card.add(Box.createVerticalStrut(12));
@@ -120,24 +125,18 @@ public final class LoginFrame extends JFrame {
 
 	private JLabel createTitle() {
 		JLabel title = new JLabel("Login");
-		title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
-		title.setForeground(TEXT_COLOR);
 		title.setAlignmentX(CENTER_ALIGNMENT);
 		return title;
 	}
 
 	private JLabel createSubtitle() {
 		JLabel subtitle = new JLabel("Enter your X-IDE.");
-		subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-		subtitle.setForeground(MUTED_COLOR);
 		subtitle.setAlignmentX(CENTER_ALIGNMENT);
 		return subtitle;
 	}
 
 	private JLabel createFieldLabel(String text) {
 		JLabel label = new JLabel(text);
-		label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-		label.setForeground(TEXT_COLOR);
 		label.setAlignmentX(LEFT_ALIGNMENT);
 		return label;
 	}
@@ -145,11 +144,9 @@ public final class LoginFrame extends JFrame {
 	private JTextField createEmailField() {
 		email = new ConnectFrame.PlaceholderTextField("Example: email@gmail.com");
 		email.setColumns(24);
-		email.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
-		email.setForeground(TEXT_COLOR);
 		email.setToolTipText("Enter the server's IPv4 address");
-		email.setBorder(new CompoundBorder(new LineBorder(FIELD_BORDER_COLOR, 1, true),
-				BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+		email.setBorder(
+				new CompoundBorder(new ThemeBorder(1, 1, 1, 1), BorderFactory.createEmptyBorder(10, 12, 10, 12)));
 		email.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
 		email.setAlignmentX(LEFT_ALIGNMENT);
 		return email;
@@ -169,11 +166,9 @@ public final class LoginFrame extends JFrame {
 	private JPasswordField createPasswordField() {
 		password = new PlaceholderPasswordField("Example: 3123123123");
 		password.setColumns(24);
-		password.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
-		password.setForeground(TEXT_COLOR);
 		password.setToolTipText("Enter your password");
-		password.setBorder(new CompoundBorder(new LineBorder(FIELD_BORDER_COLOR, 1, true),
-				BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+		password.setBorder(
+				new CompoundBorder(new ThemeBorder(1, 1, 1, 1), BorderFactory.createEmptyBorder(10, 12, 10, 12)));
 		password.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
 		password.setAlignmentX(LEFT_ALIGNMENT);
 		password.setEchoChar(PASSWORD_ECHO_CHAR);
@@ -182,8 +177,6 @@ public final class LoginFrame extends JFrame {
 
 	private JButton createTogglePasswordButton(JPasswordField passwordField) {
 		JButton button = new JButton("Show");
-		button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
-		button.setForeground(ACCENT_COLOR);
 		button.setContentAreaFilled(false);
 		button.setFocusPainted(false);
 		button.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 0));
@@ -201,17 +194,12 @@ public final class LoginFrame extends JFrame {
 	private JLabel createMessageLabel() {
 		passwordOrEmailMessage = new JLabel();
 		passwordOrEmailMessage.setVisible(false);
-		passwordOrEmailMessage.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-		passwordOrEmailMessage.setForeground(ERROR_COLOR);
 		passwordOrEmailMessage.setAlignmentX(LEFT_ALIGNMENT);
 		return passwordOrEmailMessage;
 	}
 
 	private JButton createActionButton() {
 		JButton button = new JButton("Enter");
-		button.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-		button.setForeground(Color.WHITE);
-		button.setBackground(ACCENT_COLOR);
 		button.setOpaque(true);
 		button.setFocusPainted(false);
 		button.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
@@ -265,7 +253,8 @@ public final class LoginFrame extends JFrame {
 			super.paintComponent(graphics);
 			if (getPassword().length == 0) {
 				Graphics2D copy = (Graphics2D) graphics.create();
-				copy.setColor(new Color(145, 153, 165));
+				Color placeholderColor = javax.swing.UIManager.getColor("TextField.inactiveForeground");
+				copy.setColor(placeholderColor == null ? Color.GRAY : placeholderColor);
 				FontMetrics metrics = copy.getFontMetrics();
 				Insets insets = getInsets();
 				int y = (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent();

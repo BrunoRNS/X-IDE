@@ -17,6 +17,8 @@ import javax.swing.SwingUtilities;
 import org.xide.DevMode;
 import org.xide.ui.TabbeMenu;
 
+import io.simpleide.ui.menubar.ThemeManager;
+
 /**
  * Full-screen, undecorated main exam frame hosting the {@link org.xide.ui.TabbeMenu}.
  * Consumes key combinations that could escape fullscreen, keeps the window always on top,
@@ -39,10 +41,15 @@ public final class MainFrame extends JFrame {
 		setResizable(false);
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		createContent();
+		applyTheme();
 		toggleFullscreen();
 		setAlwaysOnTop(true);
 		addListeners();
 		limitMonitors();
+	}
+
+	private void applyTheme() {
+		ThemeManager.getInstance().register(this);
 	}
 
 	private void toggleFullscreen() {
@@ -97,6 +104,14 @@ public final class MainFrame extends JFrame {
 
 	private void createContent() {
 		setContentPane(new TabbeMenu());
+	}
+
+	@Override
+	public void dispose() {
+		if (getContentPane() instanceof TabbeMenu menu) {
+			menu.close();
+		}
+		super.dispose();
 	}
 
 }
