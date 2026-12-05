@@ -4,6 +4,7 @@ MVN_ARGS ?=
 COMPOSE_ARGS ?=
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 COMPOSE_DEV := $(COMPOSE) -f infra/compose.dev.yaml
+COMPOSE_OGRO := $(COMPOSE) -p xide-ogro -f infra/compose.dev.yaml -f infra/ogro/compose.yaml
 
 # Docker publishes every classroom port on the host, so a single busy port in
 # CLASSROOM_PORT_RANGE (a local service or another stack) aborts `compose up`.
@@ -111,7 +112,7 @@ endif
 .PHONY: all build-client build-server build-server-image build-common build-integration build-all package-all package-server package-client package-server-bundles jpackage
 .PHONY: build-submit package-submit test-submit submit-verify run-submit run-worker worker-logs worker-status submit-logs submit-status verify-worker verify-test verify-debug verify-submit
 .PHONY: test-client test-server test-common test-integration test-all
-.PHONY: run-server run-dev-server stop-server server-logs stack-status
+.PHONY: run-server run-dev-server run-ogro-test stop-ogro-test stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
 .PHONY: run-model ensure-network
 .PHONY: format lint imports-check imports-apply line-endings-check line-endings-apply
@@ -217,6 +218,12 @@ Runtime:
                                       refresh the browser (no rebuild). Java
                                       changes still require package-server and
                                       an image rebuild/restart.
+  run-ogro-test                       Start an isolated local Ogro exam stack
+                                      (MySQL, server, submit worker and desktop
+                                      client). The configured account is
+                                      prefilled; the exam timer begins at first
+                                      successful login. See XIDE_OGRO_* in .env.
+  stop-ogro-test                      Stop only the isolated Ogro stack.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.
@@ -420,6 +427,13 @@ ifeq ($(POSIX_SHELL),1)
 else
 	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 endif
+
+run-ogro-test: configure package-server package-submit package-client ensure-network
+	@python3 scripts/dev_worker_token.py
+	python3 scripts/run_ogro_test.py
+
+stop-ogro-test:
+	$(COMPOSE_OGRO) down
 
 run-submit: configure package-submit ensure-network
 	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit

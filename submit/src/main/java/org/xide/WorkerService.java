@@ -8,6 +8,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.xide.config.SubmitConfig;
 import org.xide.sandbox.time.ExecutionQueue;
@@ -30,6 +32,8 @@ import org.xide.sandbox.time.ExecutionQueue;
  * @author BrunoRNS
  */
 public final class WorkerService implements AutoCloseable {
+
+	private static final Logger LOGGER = Logger.getLogger(WorkerService.class.getName());
 
 	private static volatile WorkerService instance;
 
@@ -169,13 +173,14 @@ public final class WorkerService implements AutoCloseable {
 	 * Closes every feature and stops the execution queue.
 	 */
 	@Override
+	@SuppressWarnings("ConvertToTryWithResources")
 	public void close() {
 		for (WorkerFeature feature : features) {
 			try {
 				feature.close();
 			}
 			catch (RuntimeException ignored) {
-				continue;
+				LOGGER.log(Level.FINER, "Failed to close feature: {0}", ignored.getMessage());
 			}
 		}
 		features.clear();

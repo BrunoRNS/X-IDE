@@ -2,7 +2,8 @@ package org.xide.controller.problems;
 
 import java.util.List;
 
-import org.xide.problem.dto.ProblemDTO;
+import org.xide.editor.service.AllowedLanguagesService;
+import org.xide.problem.dto.CompetitionDataDTO;
 import org.xide.problem.service.CompetitionService;
 import org.xide.problem.service.ProblemService;
 import org.xide.sockets.annotations.SocketBody;
@@ -30,8 +31,9 @@ public class GetProblems {
 	}
 
 	@WebSocketRoute("/competition/problem/list")
-	public void listProblems(@SocketBody ProblemDTO[] problems) {
-		ProblemService.setProblems(List.of(problems));
+	public void listProblems(@SocketBody CompetitionDataDTO competition) {
+		ProblemService.setProblems(List.of(competition.problems()));
+		AllowedLanguagesService.setAllowedLanguages(List.of(competition.allowedLanguages()));
 	}
 
 }

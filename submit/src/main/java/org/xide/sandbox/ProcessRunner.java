@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
@@ -30,6 +32,8 @@ import java.util.regex.Pattern;
  * @author BrunoRNS
  */
 public final class ProcessRunner {
+
+	private static final Logger LOGGER = Logger.getLogger(ProcessRunner.class.getName());
 
 	/**
 	 * The JVM prints this notice when a toolchain is configured through an environment
@@ -117,7 +121,7 @@ public final class ProcessRunner {
 			}
 		}
 		catch (IOException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to write input: {0}", ignored.getMessage());
 		}
 	}
 
@@ -214,7 +218,7 @@ public final class ProcessRunner {
 				}
 			}
 			catch (IOException ignored) {
-				return;
+				LOGGER.log(Level.FINER, "Failed to read output: {0}", ignored.getMessage());
 			}
 		}
 
