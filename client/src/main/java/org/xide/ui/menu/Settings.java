@@ -7,6 +7,9 @@ import java.awt.Rectangle;
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
 
+import io.simpleide.settings.IdeSettings;
+import io.simpleide.settings.SettingsService;
+import io.simpleide.ui.menubar.ThemeManager;
 import io.simpleide.ui.sidebar.SettingsPanel;
 
 /**
@@ -20,13 +23,41 @@ import io.simpleide.ui.sidebar.SettingsPanel;
  *
  * @since v1.1.0
  */
-public final class Settings extends JPanel implements Scrollable {
+public final class Settings extends JPanel implements Scrollable, AutoCloseable {
 
 	private static final long serialVersionUID = 1L;
 
+	private final transient SettingsService settingsService;
+
+	private final transient java.util.function.Consumer<IdeSettings> settingsListener;
+
 	public Settings() {
 		super(new BorderLayout());
-		add(new SettingsPanel(), BorderLayout.CENTER);
+		settingsService = SettingsService.getInstance();
+		settingsListener = this::applySettings;
+		applySettings(settingsService.getSettings());
+		SettingsPanel panel = new SettingsPanel();
+		add(panel, BorderLayout.CENTER);
+		settingsService.addListener(settingsListener);
+	}
+
+	private void applySettings(IdeSettings settings) {
+		ThemeManager manager = ThemeManager.getInstance();
+		boolean fontsChanged = manager.setFonts(settings.getUiFontFamily(), settings.getUiFontSize(),
+				settings.getEditorFontFamily(), settings.getEditorFontSize());
+		if (fontsChanged) {
+			manager.refreshFonts();
+		}
+		ThemeManager.ThemeType theme = IdeSettings.parseTheme(settings.getTheme());
+		ThemeManager.ThemeType currentTheme = theme == null ? manager.getCurrentTheme() : theme;
+		if (currentTheme != manager.getCurrentTheme()) {
+			manager.setTheme(currentTheme);
+		}
+	}
+
+	@Override
+	public void close() {
+		settingsService.removeListener(settingsListener);
 	}
 
 	@Override

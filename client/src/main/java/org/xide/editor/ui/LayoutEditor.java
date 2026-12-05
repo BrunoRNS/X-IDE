@@ -15,10 +15,16 @@ public final class LayoutEditor extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	private final Editor editor;
+
 	public LayoutEditor() {
 		super(new BorderLayout());
-		Editor editor = new Editor();
+		editor = new Editor();
 		add(editor, BorderLayout.CENTER);
+	}
+
+	public void close() {
+		editor.close();
 	}
 
 }
