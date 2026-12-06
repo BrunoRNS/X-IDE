@@ -26,7 +26,7 @@ class EditorSimpleIdeTreeTest {
 
 	@Test
 	void usesTheSimpleIdeTreeAndASingleTemporaryWorkspaceRoot() {
-		Editor editor = GuiActionRunner.execute(Editor::new);
+		XEditor editor = GuiActionRunner.execute(XEditor::new);
 		Path workspacePath;
 		Path temporaryFolder;
 		try {

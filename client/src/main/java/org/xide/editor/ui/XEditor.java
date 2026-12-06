@@ -20,6 +20,7 @@ import org.xide.ui.ThemeBorder;
 import io.simpleide.api.LanguageServers;
 import io.simpleide.api.SimpleEditor;
 import io.simpleide.lsp.LspStatus;
+import io.simpleide.ui.editor.Editor;
 import io.simpleide.ui.menubar.ThemeManager;
 import io.simpleide.ui.treefile.SimpleIDEFile;
 import io.simpleide.ui.treefile.Tree;
@@ -32,7 +33,7 @@ import io.simpleide.ui.treefile.Watcher;
  * @since v1.1.0
  * @author LuisOtavio13
  */
-public final class Editor extends JPanel implements AutoCloseable {
+public final class XEditor extends JPanel implements AutoCloseable {
 
 	private static final long serialVersionUID = 1L;
 
@@ -52,13 +53,13 @@ public final class Editor extends JPanel implements AutoCloseable {
 
 	private transient SimpleEditor simpleEditor;
 
-	private io.simpleide.ui.editor.Editor textEditor;
+	private Editor textEditor;
 
 	private long editorGeneration;
 
 	private volatile boolean closed;
 
-	public Editor() {
+	public XEditor() {
 		super(new BorderLayout());
 		lspStatusLabel.setOpaque(true);
 		lspStatusLabel.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(1, 0, 0, 0),

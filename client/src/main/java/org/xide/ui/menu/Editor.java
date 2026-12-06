@@ -7,6 +7,8 @@ import java.awt.Rectangle;
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
 
+import org.xide.editor.ui.XEditor;
+
 /**
  * Placeholder panel for the "Editor" tab of the main exam frame.
  *
@@ -17,11 +19,11 @@ public final class Editor extends JPanel implements Scrollable {
 
 	private static final long serialVersionUID = 1L;
 
-	private final org.xide.editor.ui.Editor editor;
+	private final XEditor editor;
 
 	public Editor() {
 		super(new BorderLayout());
-		editor = new org.xide.editor.ui.Editor();
+		editor = new XEditor();
 		add(editor, BorderLayout.CENTER);
 	}
 
