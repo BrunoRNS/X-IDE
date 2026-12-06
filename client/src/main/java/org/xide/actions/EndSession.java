@@ -3,7 +3,6 @@ package org.xide.actions;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.JButton;
@@ -12,7 +11,6 @@ import javax.swing.SwingUtilities;
 
 import org.xide.ExamIntegrityMonitor;
 import org.xide.client.sockets.WebSocketClient;
-import org.xide.editor.service.AllowedLanguagesService;
 import org.xide.frame.holders.LoginFrameHolder;
 import org.xide.frame.holders.MainFrameHolder;
 import org.xide.problem.service.CompetitionService;
@@ -69,10 +67,8 @@ public class EndSession implements ActionListener {
 
 		SwingUtilities.invokeLater(() -> {
 			ExamIntegrityMonitor.stop();
-			AllowedLanguagesService.setAllowedLanguages(List.of());
-			ProblemService.setProblems(List.of());
-			CompetitionService.setCompetitionTime(-1);
-			CompetitionService.setCompetitionEndTime(-1);
+			ProblemService.clear();
+			CompetitionService.clear();
 			MainFrameHolder.disposeFrame();
 			LoginFrameHolder.startFrame();
 		});

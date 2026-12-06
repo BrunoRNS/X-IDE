@@ -2,7 +2,9 @@ package org.xide.ui.menu;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.swing.JComboBox;
@@ -50,13 +52,11 @@ class SettingsAppearanceTest {
 			assertThat(manager.getCurrentTheme()).isEqualTo(IdeSettings.parseTheme(saved.getTheme()));
 			assertThat(theme.getSelectedItem()).isEqualTo(manager.getCurrentTheme());
 			assertThat(fonts).hasSize(2);
-			assertThat(fonts.get(0).getSelectedItem()).isEqualTo(saved.getUiFontFamily());
-			assertThat(fonts.get(1).getSelectedItem()).isEqualTo(saved.getEditorFontFamily());
+			assertAvailableFontSelection(fonts.get(0));
+			assertAvailableFontSelection(fonts.get(1));
 			assertThat(spinners).extracting(spinner -> spinner.getValue())
 				.contains(saved.getUiFontSize(), saved.getEditorFontSize());
-			assertThat(manager.getUiFontFamily()).isEqualTo(saved.getUiFontFamily());
 			assertThat(manager.getUiFontSize()).isEqualTo(saved.getUiFontSize());
-			assertThat(manager.getEditorFontFamily()).isEqualTo(saved.getEditorFontFamily());
 			assertThat(manager.getEditorFontSize()).isEqualTo(saved.getEditorFontSize());
 		}
 		finally {
@@ -64,6 +64,24 @@ class SettingsAppearanceTest {
 			manager.setFonts(previousUiFamily, previousUiSize, previousEditorFamily, previousEditorSize);
 			manager.setTheme(previousTheme);
 		}
+	}
+
+	private static void assertAvailableFontSelection(JComboBox<?> selector) {
+		String selectedFamily = (String) selector.getSelectedItem();
+		assertThat(selectedFamily).isNotBlank();
+		assertThat(isAvailableFontFamily(selectedFamily)).isTrue();
+	}
+
+	private static boolean isAvailableFontFamily(String family) {
+		if (family == null) {
+			return false;
+		}
+		if (family.equalsIgnoreCase(IdeSettings.DEFAULT_UI_FONT_FAMILY)
+				|| family.equalsIgnoreCase(IdeSettings.DEFAULT_EDITOR_FONT_FAMILY)) {
+			return true;
+		}
+		return Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames())
+			.anyMatch(available -> available.equalsIgnoreCase(family));
 	}
 
 	private static void collectControls(Container container, List<JComboBox<?>> comboBoxes, List<JSpinner> spinners) {

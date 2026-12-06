@@ -3,6 +3,7 @@ package org.xide.ui.menu;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.util.function.Consumer;
 
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
@@ -29,7 +30,7 @@ public final class Settings extends JPanel implements Scrollable, AutoCloseable 
 
 	private final transient SettingsService settingsService;
 
-	private final transient java.util.function.Consumer<IdeSettings> settingsListener;
+	private final transient Consumer<IdeSettings> settingsListener;
 
 	public Settings() {
 		super(new BorderLayout());

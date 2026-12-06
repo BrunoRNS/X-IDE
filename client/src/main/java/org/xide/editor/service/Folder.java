@@ -9,11 +9,11 @@ import org.slf4j.LoggerFactory;
 import org.xide.utils.FoldersUtil;
 
 /**
- * Temporary folder that backs the file tree of the editor tab.
+ * Temporary directories backing the editor tab.
  *
  * <p>
- * A fresh temporary directory containing the user-facing {@code My Workspace} directory
- * is created for each session and removed when the folder is closed.
+ * The workspace is a named child directory of a private temporary directory. Closing this
+ * object removes both.
  *
  * @since v1.1.0
  * @author LuisOtavio13
@@ -22,44 +22,45 @@ public final class Folder implements AutoCloseable {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Folder.class);
 
-	private final Path tempFolder;
+	private final Path temporaryFolder;
 
-	private final Path workspaceFolder;
+	private final Path workspace;
 
 	public Folder() throws IOException {
-		tempFolder = Files.createTempDirectory("xide");
+		Path createdTemporaryFolder = Files.createTempDirectory("xide");
+		Path createdWorkspace;
 		try {
-			workspaceFolder = Files.createDirectory(tempFolder.resolve("My Workspace"));
+			createdWorkspace = Files.createDirectory(createdTemporaryFolder.resolve("My Workspace"));
 		}
-		catch (IOException e) {
+		catch (IOException error) {
 			try {
-				FoldersUtil.deleteFolder(tempFolder);
+				FoldersUtil.deleteFolder(createdTemporaryFolder);
 			}
 			catch (Exception cleanupError) {
-				e.addSuppressed(cleanupError);
+				error.addSuppressed(cleanupError);
 			}
-			throw e;
+			throw error;
 		}
+		temporaryFolder = createdTemporaryFolder;
+		workspace = createdWorkspace;
 	}
 
-	private void deleteTempFolder() {
+	private void deleteTemporaryFolder() {
 		try {
-			FoldersUtil.deleteFolder(tempFolder);
+			FoldersUtil.deleteFolder(temporaryFolder);
 		}
 		catch (Exception e) {
-			LOGGER.error("Could not delete the temporary folder {}", tempFolder, e);
+			LOGGER.error("Could not delete the temporary workspace {}", temporaryFolder, e);
 		}
 	}
 
 	@Override
 	public void close() {
-		if (tempFolder != null) {
-			deleteTempFolder();
-		}
+		deleteTemporaryFolder();
 	}
 
-	public Path getTempFolder() {
-		return workspaceFolder;
+	public Path getWorkspace() {
+		return workspace;
 	}
 
 }

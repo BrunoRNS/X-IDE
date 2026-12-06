@@ -21,6 +21,7 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.CompoundBorder;
 
 import org.xide.actions.Login;
@@ -238,7 +239,7 @@ public final class LoginFrame extends JFrame {
 			super.paintComponent(graphics);
 			if (getPassword().length == 0) {
 				Graphics2D copy = (Graphics2D) graphics.create();
-				Color placeholderColor = javax.swing.UIManager.getColor("TextField.inactiveForeground");
+				Color placeholderColor = UIManager.getColor("TextField.inactiveForeground");
 				copy.setColor(placeholderColor == null ? Color.GRAY : placeholderColor);
 				FontMetrics metrics = copy.getFontMetrics();
 				Insets insets = getInsets();

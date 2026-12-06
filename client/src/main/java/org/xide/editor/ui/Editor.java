@@ -2,34 +2,37 @@ package org.xide.editor.ui;
 
 import java.awt.BorderLayout;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xide.editor.service.Folder;
-import org.xide.editor.ui.explorer.WorkspaceExplorer;
-import org.xide.editor.ui.explorer.WorkspaceMoveHandler;
 import org.xide.ui.ThemeBorder;
 
 import io.simpleide.api.LanguageServers;
 import io.simpleide.api.SimpleEditor;
 import io.simpleide.lsp.LspStatus;
 import io.simpleide.ui.menubar.ThemeManager;
+import io.simpleide.ui.treefile.SimpleIDEFile;
+import io.simpleide.ui.treefile.Tree;
+import io.simpleide.ui.treefile.TreeFileFactory;
+import io.simpleide.ui.treefile.Watcher;
 
 /**
- * Exam editor coordinating the workspace explorer and SIMPLE-IDE editor.
+ * Exam editor coordinating the SIMPLE-IDE file tree and editor.
  *
  * @since v1.1.0
  * @author LuisOtavio13
  */
-public final class Editor extends JPanel implements AutoCloseable, WorkspaceMoveHandler {
+public final class Editor extends JPanel implements AutoCloseable {
 
 	private static final long serialVersionUID = 1L;
 
@@ -37,13 +40,15 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 
 	private final transient Folder folder;
 
-	private final transient WorkspaceExplorer workspaceExplorer;
+	private final transient Tree tree;
+
+	private final transient Watcher watcher;
 
 	private final JPanel editorArea = new JPanel(new BorderLayout());
 
 	private final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
 
-	private final JLabel lspStatusLabel = new JLabel("Select a source file to start editing.");
+	private final JLabel lspStatusLabel = new JLabel("Select a file to open.");
 
 	private transient SimpleEditor simpleEditor;
 
@@ -51,7 +56,7 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 
 	private long editorGeneration;
 
-	private boolean closed;
+	private volatile boolean closed;
 
 	public Editor() {
 		super(new BorderLayout());
@@ -60,10 +65,23 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 				BorderFactory.createEmptyBorder(4, 8, 4, 8)));
 
 		Folder createdFolder = null;
-		WorkspaceExplorer createdExplorer;
+		Tree createdTree;
+		Watcher createdWatcher = null;
 		try {
 			createdFolder = new Folder();
-			createdExplorer = new WorkspaceExplorer(createdFolder.getTempFolder(), this::openFile, this);
+			createdTree = TreeFileFactory.createDirectory(createdFolder.getWorkspace());
+			createdTree.addTreeSelectionListener(event -> openSelectedFile());
+			try {
+				createdWatcher = new Watcher(createdTree);
+				createdWatcher.start(createdFolder.getWorkspace()).whenComplete((ignored, error) -> {
+					if (error != null && !closed) {
+						LOGGER.error("Could not watch the temporary workspace", error);
+					}
+				});
+			}
+			catch (IOException error) {
+				LOGGER.warn("Workspace file watching is unavailable", error);
+			}
 		}
 		catch (IOException e) {
 			LOGGER.error("Could not initialize the temporary workspace", e);
@@ -71,20 +89,31 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 				createdFolder.close();
 			}
 			folder = null;
-			workspaceExplorer = null;
+			tree = null;
+			watcher = null;
 			add(new JLabel("The temporary workspace could not be initialized."), BorderLayout.CENTER);
 			return;
 		}
 		folder = createdFolder;
-		workspaceExplorer = createdExplorer;
+		tree = createdTree;
+		watcher = createdWatcher;
 
-		split.setLeftComponent(workspaceExplorer);
+		split.setLeftComponent(new JScrollPane(tree));
 		split.setRightComponent(editorArea);
 		split.setResizeWeight(0.0);
 		split.setContinuousLayout(true);
 		split.setDividerLocation(250);
 		split.setBorder(null);
 		add(split, BorderLayout.CENTER);
+	}
+
+	private void openSelectedFile() {
+		Object selected = tree.getLastSelectedPathComponent();
+		if (!(selected instanceof DefaultMutableTreeNode node)
+				|| !(node.getUserObject() instanceof SimpleIDEFile file)) {
+			return;
+		}
+		openFile(file.getPath());
 	}
 
 	private void openFile(Path path) {
@@ -163,38 +192,7 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 		}
 		simpleEditor.close();
 		simpleEditor = null;
-		lspStatusLabel.setText("Select a source file to start editing.");
-	}
-
-	private Path activeEditorPathWithin(Path source) {
-		if (simpleEditor == null) {
-			return null;
-		}
-		Path openPath = simpleEditor.path();
-		return openPath.equals(source) || (Files.isDirectory(source) && openPath.startsWith(source)) ? openPath : null;
-	}
-
-	@Override
-	public Path beforeMove(Path source) throws IOException {
-		Path openPath = activeEditorPathWithin(source);
-		if (openPath != null) {
-			simpleEditor.save();
-		}
-		return openPath;
-	}
-
-	@Override
-	public void afterMove(Path source, Path target, Path openPath) {
-		if (openPath != null) {
-			openFile(target.resolve(source.relativize(openPath)));
-		}
-	}
-
-	@Override
-	public void beforeDelete(Path path) {
-		if (activeEditorPathWithin(path) != null) {
-			closeCurrentEditor();
-		}
+		lspStatusLabel.setText("Select a file to open.");
 	}
 
 	@Override
@@ -204,8 +202,8 @@ public final class Editor extends JPanel implements AutoCloseable, WorkspaceMove
 		}
 		closed = true;
 		closeCurrentEditor();
-		if (workspaceExplorer != null) {
-			workspaceExplorer.close();
+		if (watcher != null) {
+			watcher.close();
 		}
 		if (folder != null) {
 			folder.close();

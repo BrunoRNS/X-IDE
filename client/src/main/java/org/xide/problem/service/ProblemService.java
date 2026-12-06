@@ -35,6 +35,10 @@ public final class ProblemService {
 		SUPPORT.firePropertyChange("problems", previous, problems);
 	}
 
+	public static void clear() {
+		setProblems(List.of());
+	}
+
 	public static void addListener(PropertyChangeListener listener) {
 		SUPPORT.addPropertyChangeListener(listener);
 	}

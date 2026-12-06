@@ -7,9 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.fasterxml.jackson.databind.node.LongNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.xide.editor.dto.AllowedLanguageDTO;
-import org.xide.editor.service.AllowedLanguagesService;
-import org.xide.problem.dto.CompetitionDataDTO;
 import org.xide.problem.dto.ProblemDTO;
 import org.xide.problem.service.CompetitionService;
 import org.xide.problem.service.ProblemService;
@@ -28,9 +25,8 @@ class GetProblemsTest {
 	@AfterEach
 	@SuppressWarnings("unused")
 	void resetState() {
-		CompetitionService.setCompetitionTime(-1);
-		ProblemService.setProblems(List.of());
-		AllowedLanguagesService.setAllowedLanguages(List.of());
+		CompetitionService.clear();
+		ProblemService.clear();
 	}
 
 	@Test
@@ -44,20 +40,29 @@ class GetProblemsTest {
 	}
 
 	@Test
-	void bindsCompetitionDataAndUpdatesProblemsAndAllowedLanguages() {
+	void bindsProblemListAndUpdatesProblems() {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new GetProblems());
 
 		ProblemDTO[] problems = { new ProblemDTO(1L, "Sum"), new ProblemDTO(2L, "Shortest Path") };
-		AllowedLanguageDTO[] allowedLanguages = { new AllowedLanguageDTO("java", "Java", ".java") };
-		CompetitionDataDTO competition = new CompetitionDataDTO(problems, allowedLanguages);
-		router
-			.dispatch(SocketMessage.response("/competition/problem/list", SocketMessageCodec.toJsonNode(competition)));
+		router.dispatch(SocketMessage.response("/competition/problem/list", SocketMessageCodec.toJsonNode(problems)));
 
 		assertEquals(List.of(new ProblemDTO(1L, "Sum"), new ProblemDTO(2L, "Shortest Path")),
 				ProblemService.getProblems());
-		assertEquals(List.of(new AllowedLanguageDTO("java", "Java", ".java")),
-				AllowedLanguagesService.getAllowedLanguages());
+	}
+
+	@Test
+	void clearsCompetitionStateThroughItsOwningServices() {
+		CompetitionService.setCompetitionTime(90);
+		CompetitionService.setCompetitionEndTime(180);
+		ProblemService.setProblems(List.of(new ProblemDTO(1L, "Sum")));
+
+		CompetitionService.clear();
+		ProblemService.clear();
+
+		assertEquals(-1, CompetitionService.getCompetitionTime());
+		assertEquals(-1, CompetitionService.getCompetitionEndTime());
+		assertEquals(List.of(), ProblemService.getProblems());
 	}
 
 }

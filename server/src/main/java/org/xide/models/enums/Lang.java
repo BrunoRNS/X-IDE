@@ -12,28 +12,13 @@ import java.util.Locale;
  */
 public enum Lang {
 
-	PYTHON("python", "Python 3", ".py"), KOTLIN("kotlin", "Kotlin", ".kt"), JAVA("java", "Java", ".java"),
-	CPP("cpp", "C++", ".cpp"), C("c", "C", ".c"), RUST("rust", "Rust", ".rs"), GO("go", "Go", ".go"),
-	GROOVY("groovy", "Groovy", ".groovy"), JAVASCRIPT("javascript", "JavaScript", ".js");
+	PYTHON("python"), KOTLIN("kotlin"), JAVA("java"), CPP("cpp"), C("c"), RUST("rust"), GO("go"), GROOVY("groovy"),
+	JAVASCRIPT("javascript");
 
 	private final String name;
 
-	private final String displayName;
-
-	private final String fileExtension;
-
-	private Lang(String name, String displayName, String fileExtension) {
+	private Lang(String name) {
 		this.name = name;
-		this.displayName = displayName;
-		this.fileExtension = fileExtension;
-	}
-
-	public String displayName() {
-		return displayName;
-	}
-
-	public String fileExtension() {
-		return fileExtension;
 	}
 
 	/** Accepts the database values and the labels displayed in the problem form. */
