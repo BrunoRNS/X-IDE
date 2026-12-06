@@ -20,7 +20,6 @@ WORKDIR /opt/xide
 
 
 COPY server/target/server.jar /opt/xide/server.jar
-COPY infra/ogro/ogro.pdf /opt/xide/ogro/ogro.pdf
 
 
 # XIDE_SERVER_ROLE (full, site, websocket) selects one of these configurations at

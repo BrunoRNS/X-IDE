@@ -5,7 +5,6 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.Objects;
 
-import org.xide.dev.ogro.OgroTestBootstrap;
 import org.xide.models.Code;
 import org.xide.models.Example;
 import org.xide.models.Problem;
@@ -43,7 +42,6 @@ public class InitDatabase {
 			smt.execute(Submission.getTriggerInsert());
 		}
 		configureDevMode();
-		OgroTestBootstrap.initialize(databaseConection);
 		System.out.println("Tables create!");
 	}
 
