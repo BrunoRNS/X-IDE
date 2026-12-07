@@ -7,7 +7,7 @@ Complete reference for all Makefile commands.
 ### Build Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make all` | Alias for `make build-all` |
 | `make build-common` | Compiles the shared `common` module |
 | `make build-client` | Compiles `client` and its required modules |
@@ -24,7 +24,7 @@ Complete reference for all Makefile commands.
 ### Test Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make test-common` | Runs the tests for `common` module |
 | `make test-client` | Runs the tests for `client` and its dependencies |
 | `make test-server` | Runs the tests for `server` and its dependencies |
@@ -40,7 +40,7 @@ Complete reference for all Makefile commands.
 ### Stack Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make configure` | Creates `.env` from `.env.example` if `.env` does not exist; does not overwrite existing file |
 | `make run-server` | Normal run: configures environment, builds the `full-server` image without cache (resources baked in), starts Compose stack in foreground (Ctrl+C stops it). Template/static edits require a rebuild. Web UI at `https://<server-ip>:8443/` |
 | `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack plus `infra/compose.dev.yaml` and the submit worker; builds with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and Thymeleaf cache disabled for hot reload. Also sets `XIDE_SEED_DEMO_DATA=true` and generates `SUBMIT_WORKER_TOKEN` in `.env` when it is missing or still the example placeholder, so server and worker always share one. Java changes still need a rebuild |
@@ -58,7 +58,7 @@ Complete reference for all Makefile commands.
 ### Client Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make run-client` | Normal client: packages the client (tests run), opens a window to enter the server IP, then sends a message to the route. Defaults to `ping` at `/develop/ping`. Runs in kiosk mode (single-monitor requirement enforced) |
 | `make run-dev-client` | Dev client: packages with `-DskipTests` and enables development mode (`-Dxide.dev.mode=$CLIENT_DEV_MODE`), relaxing kiosk restrictions such as the single-monitor requirement. Same window, route and message as `run-client` |
 | `make communication-test` | Packages the client and runs the communication test using the Bash script |
@@ -73,7 +73,7 @@ Complete reference for all Makefile commands.
 reload behavior differs.
 
 | Normal | Dev counterpart | Difference |
-|---|---|---|
+| --- | --- | --- |
 | `make run-server` | `make run-dev-server` | Normal rebuilds the image without cache and bakes `server/src/main/resources` into it, so template/static edits need a rebuild. Dev builds with cache and bind-mounts that directory with `XIDE_DEV_RESOURCES` and the Thymeleaf cache disabled, so HTML/CSS edits appear on refresh (dev also sets `XIDE_SEED_DEMO_DATA=true`). Java edits still need `make package-server` and an image rebuild in both. |
 | `make run-client` | `make run-dev-client` | Normal packages with tests and runs the JAR in kiosk mode (single-monitor rule enforced). Dev packages with `-DskipTests` and sets `-Dxide.dev.mode=true` (`CLIENT_DEV_MODE`), relaxing kiosk restrictions. |
 
@@ -83,7 +83,7 @@ commands while developing.
 ### Code Style Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make format` | Normalizes every text file to LF, rewrites Java sources and sorts imports |
 | `make lint` | Fails on CR line endings, bad formatting or out-of-order imports |
 | `make line-endings-check` | Fails if any text file contains CR |
@@ -94,7 +94,7 @@ commands while developing.
 ### Utility Commands
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make help` | Displays command help |
 | `make exit` / `make quit` | Prints `bye` |
 
@@ -103,7 +103,7 @@ commands while developing.
 The version lives in the root `VERSION` file. `make version` updates that file, all five `pom.xml` files, and the constant printed by `java -jar client/target/client-all.jar --version`. The SIMPLE-IDE dependency is a separate version property in the root POM and is not changed by `make version`. Javadoc `@since` tags are documentation history and are never changed. Jar filenames are version-independent (`client-all.jar` via the shade plugin's `outputFile`, and `server.jar` via `<finalName>`).
 
 | Command | Description |
-|---------|-------------|
+| --------- | ------------- |
 | `make version V=v1.2.3` | Sets the version from the `V` variable |
 | `make version v1.2.3` | Same, using the version as a make goal |
 | `make version VERSION=1.2.3` | Same, using the `VERSION` variable |
@@ -126,7 +126,7 @@ make run-model MODEL_NAME=qwen2.5-coder:1.5b
 ### Variable Reference
 
 | Variable | Usage | Default |
-|----------|-------|---------|
+| ---------- | ------- | --------- |
 | `MVN_ARGS` | Additional arguments passed to Maven | empty |
 | `COMPOSE_ARGS` | Additional arguments passed to Docker Compose by stack commands | empty |
 | `CLIENT_ENDPOINT` | WebSocket endpoint used by communication tests | `wss://localhost:8443/ws/socket` |

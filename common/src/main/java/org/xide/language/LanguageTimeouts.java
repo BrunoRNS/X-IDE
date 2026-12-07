@@ -47,7 +47,12 @@ public final class LanguageTimeouts {
 	}
 
 	private static int factor(String languageId) {
-		return languageId == null ? 0 : FACTORS.getOrDefault(languageId.trim().toLowerCase(Locale.ROOT), 0);
+		if (languageId == null || languageId.isBlank()) {
+			return 0;
+		}
+		else {
+			return FACTORS.getOrDefault(languageId.trim().toLowerCase(Locale.ROOT), 0);
+		}
 	}
 
 	private static int factorFromFileName(String fileName) {
