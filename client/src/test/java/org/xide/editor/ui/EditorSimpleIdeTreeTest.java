@@ -1,8 +1,10 @@
 package org.xide.editor.ui;
 
+import java.awt.Component;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -41,6 +43,10 @@ class EditorSimpleIdeTreeTest {
 			Directory root = (Directory) rootNode.getUserObject();
 			assertThat(root.getName()).isEqualTo("My Workspace");
 			assertThat(root.getPath().getFileName().toString()).isEqualTo("My Workspace");
+			Component renderedRoot = tree.getCellRenderer()
+				.getTreeCellRendererComponent(tree, rootNode, false, true, true, 0, true);
+			assertThat(renderedRoot).isInstanceOf(JLabel.class);
+			assertThat(((JLabel) renderedRoot).getText()).isEqualTo("My Workspace");
 			workspacePath = root.getPath();
 			temporaryFolder = workspacePath.getParent();
 			assertThat(temporaryFolder.getFileName().toString()).startsWith("xide");

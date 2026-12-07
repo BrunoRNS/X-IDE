@@ -25,7 +25,6 @@ import io.simpleide.ui.menubar.ThemeManager;
 import io.simpleide.ui.treefile.SimpleIDEFile;
 import io.simpleide.ui.treefile.Tree;
 import io.simpleide.ui.treefile.TreeFileFactory;
-import io.simpleide.ui.treefile.Watcher;
 
 /**
  * Exam editor coordinating the SIMPLE-IDE file tree and editor.
@@ -42,8 +41,6 @@ public final class XEditor extends JPanel implements AutoCloseable {
 	private final transient Folder folder;
 
 	private final transient Tree tree;
-
-	private final transient Watcher watcher;
 
 	private final JPanel editorArea = new JPanel(new BorderLayout());
 
@@ -67,22 +64,10 @@ public final class XEditor extends JPanel implements AutoCloseable {
 
 		Folder createdFolder = null;
 		Tree createdTree;
-		Watcher createdWatcher = null;
 		try {
 			createdFolder = new Folder();
 			createdTree = TreeFileFactory.createDirectory(createdFolder.getWorkspace());
 			createdTree.addTreeSelectionListener(event -> openSelectedFile());
-			try {
-				createdWatcher = new Watcher(createdTree);
-				createdWatcher.start(createdFolder.getWorkspace()).whenComplete((ignored, error) -> {
-					if (error != null && !closed) {
-						LOGGER.error("Could not watch the temporary workspace", error);
-					}
-				});
-			}
-			catch (IOException error) {
-				LOGGER.warn("Workspace file watching is unavailable", error);
-			}
 		}
 		catch (IOException e) {
 			LOGGER.error("Could not initialize the temporary workspace", e);
@@ -91,13 +76,11 @@ public final class XEditor extends JPanel implements AutoCloseable {
 			}
 			folder = null;
 			tree = null;
-			watcher = null;
 			add(new JLabel("The temporary workspace could not be initialized."), BorderLayout.CENTER);
 			return;
 		}
 		folder = createdFolder;
 		tree = createdTree;
-		watcher = createdWatcher;
 
 		split.setLeftComponent(new JScrollPane(tree));
 		split.setRightComponent(editorArea);
@@ -203,9 +186,6 @@ public final class XEditor extends JPanel implements AutoCloseable {
 		}
 		closed = true;
 		closeCurrentEditor();
-		if (watcher != null) {
-			watcher.close();
-		}
 		if (folder != null) {
 			folder.close();
 		}
