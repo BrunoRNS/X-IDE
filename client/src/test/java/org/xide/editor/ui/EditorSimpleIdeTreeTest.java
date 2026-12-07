@@ -10,6 +10,7 @@ import javax.swing.JSplitPane;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,8 @@ class EditorSimpleIdeTreeTest {
 		Path workspacePath;
 		Path temporaryFolder;
 		try {
+			assertNotNull(editor);
+			assertNotNull(editor.getComponent(0));
 			JSplitPane split = (JSplitPane) editor.getComponent(0);
 			JScrollPane treeScroll = (JScrollPane) split.getLeftComponent();
 			Tree tree = (Tree) treeScroll.getViewport().getView();
