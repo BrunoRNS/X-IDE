@@ -14,3 +14,4 @@ data/submissions/
 dist/
 __pycache__/
 *.pyc
+.vscode/

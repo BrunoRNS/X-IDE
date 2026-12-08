@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -63,9 +64,11 @@ public final class SubmitController {
 	public SubmitResponse submit(SocketMessage request, Session session) {
 		JsonNode payload = SandboxRequests.requirePayload(request, "/submit");
 		User user = ClientSessions.getUser(session);
+
 		if (user == null || user.getId() == null) {
 			throw new IllegalArgumentException("A logged-in student is required to submit code");
 		}
+
 		long problemId = requiredPositiveLong(payload, "problemId");
 		String code = requiredText(payload, "code");
 		Lang language = Lang.fromDatabase(requiredText(payload, "language"));
@@ -107,7 +110,7 @@ public final class SubmitController {
 					codeReviewPassed = new CodeValidatorService().validateCode(code, language.toString(),
 							problem.getRestriction(), problem.getExamples(), complexityName(problem.getBigO()));
 				}
-				catch (Exception error) {
+				catch (JsonProcessingException | RuntimeException error) {
 					LOGGER.log(Level.WARNING, "AI code review failed for submission " + submissionId, error);
 					codeReviewError = "Code review is temporarily unavailable.";
 				}

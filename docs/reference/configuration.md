@@ -146,7 +146,9 @@ Dockerfile can produce a combined image and role-specific images.
 
 | Variable | Description | Default |
 | ---------- | ------------- | --------- |
-| `MODEL_NAME` | Ollama model for AI features | `qwen2.5-coder:3b` |
+| `MODEL_NAME` | Ollama model pulled and served by the AI container | `qwen2.5-coder:3b` |
+| `IA_HOST` | Ollama-compatible API endpoint reachable from the server container | `http://server-ai:11434` |
+| `IA_MODEL` | Model name sent to the AI API for code review; keep it aligned with `MODEL_NAME` | `qwen2.5-coder:3b` |
 | `XIDE_SERVER_ROLE` | Server role: `full`, `site`, `websocket` | `full` |
 | `DEV_MODE` | Server development mode: `1` enables it, `0` disables it. Demo data is only seeded when `XIDE_SEED_DEMO_DATA=true` as well | `1` |
 
@@ -239,6 +241,8 @@ CLASSROOM_PORT_RANGE=8083-8102
 
 # Optional AI
 MODEL_NAME=qwen2.5-coder:3b
+IA_HOST=http://server-ai:11434
+IA_MODEL=qwen2.5-coder:3b
 ```
 
 ## Volume Persistence

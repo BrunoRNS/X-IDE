@@ -17,7 +17,8 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      IA_HOST: http://server-ai:11434
+      IA_HOST: ${IA_HOST:-http://server-ai:11434}
+      IA_MODEL: ${IA_MODEL:-${MODEL_NAME:-qwen2.5-coder:3b}}
       SUBMISSION_DIR: /opt/xide/submissions
       SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
       SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}

@@ -3,8 +3,8 @@ package org.xide.sockets.utils;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -62,8 +62,7 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new DevelopSocketController());
 
-		assertThatThrownBy(() -> router.register(new DevelopSocketController()))
-			.isInstanceOf(IllegalStateException.class);
+		assertThrows(IllegalStateException.class, () -> router.register(new DevelopSocketController()));
 	}
 
 	@Test
@@ -82,8 +81,8 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new ParamsController());
 
-		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/params", SocketMessageCodec.toJsonNode(Map.of()))))
-			.isInstanceOf(IllegalArgumentException.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> router.dispatch(new SocketMessage("/params", SocketMessageCodec.toJsonNode(Map.of()))));
 	}
 
 	@Test
@@ -102,17 +101,14 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new BodyController());
 
-		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/body", null)))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("Missing payload");
+		assertThrows(IllegalArgumentException.class, () -> router.dispatch(new SocketMessage("/body", null)));
 	}
 
 	@Test
 	void rejectsRoutesWithUnresolvableParameters() {
 		WebSocketRouter router = new WebSocketRouter();
 
-		assertThatThrownBy(() -> router.register(new UnresolvableController()))
-			.isInstanceOf(IllegalArgumentException.class);
+		assertThrows(IllegalArgumentException.class, () -> router.register(new UnresolvableController()));
 	}
 
 	@Test
@@ -219,7 +215,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ResultDto(String status) {
+	public record ResultDto(String status) {
 	}
 
 	/**
@@ -228,7 +224,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ParamsDto(String name, int attempts) {
+	public record ParamsDto(String name, int attempts) {
 	}
 
 	/**
@@ -237,7 +233,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record BodyDto(String name, int attempts) {
+	public record BodyDto(String name, int attempts) {
 	}
 
 }

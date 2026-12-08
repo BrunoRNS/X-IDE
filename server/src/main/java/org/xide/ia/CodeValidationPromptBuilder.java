@@ -15,7 +15,7 @@ import org.xide.utils.SoutUtil;
  * @author LuisOtavio13
  * @version 1.1.0
  */
-final class CodeValidationPromptBuilder {
+public final class CodeValidationPromptBuilder {
 
 	private static final Pattern LANGUAGE_SCOPED_RESTRICTION = Pattern.compile(
 			"^\\s*(?:for|in)\\s+(JavaScript|C\\+\\+|Python|Kotlin|Java|C|Rust|Go|Groovy)(?=\\s|[,.:]|$)",
@@ -24,13 +24,14 @@ final class CodeValidationPromptBuilder {
 	private CodeValidationPromptBuilder() {
 	}
 
-	static String systemPrompt() {
+	public static String systemPrompt() {
 		return SoutUtil.loadFromResources("ia/promat/base.txt")
 			.formatted(IaConfigEnv.getTegCode(), IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegRestriction(),
 					IaConfigEnv.getTegExample());
 	}
 
-	static String userPrompt(String code, String language, String restriction, List<Example> examples, String bigo) {
+	public static String userPrompt(String code, String language, String restriction, List<Example> examples,
+			String bigo) {
 		String safeCode = sanitizeCode(code);
 		String examplesString = generateStringByExamples(examples);
 		String safeLanguage = (language == null || language.isBlank()) ? "unknown" : language;
@@ -63,7 +64,7 @@ final class CodeValidationPromptBuilder {
 				IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegCode(), safeCode, IaConfigEnv.getTegCode());
 	}
 
-	static String restrictionForLanguage(String restriction, String language) {
+	public static String restrictionForLanguage(String restriction, String language) {
 		if (restriction == null || restriction.isBlank()) {
 			return "none";
 		}
@@ -85,7 +86,7 @@ final class CodeValidationPromptBuilder {
 				+ targetLanguage + ", so the restriction does not apply to this submission.";
 	}
 
-	static String sanitizeCode(String code) {
+	public static String sanitizeCode(String code) {
 		if (code == null) {
 			return "";
 		}
