@@ -17,6 +17,12 @@ import org.xide.config.IaConfigEnv;
 import org.xide.models.Example;
 import org.xide.utils.SoutUtil;
 
+/**
+ * Validates submitted source code against the configured requirements.
+ *
+ * @author LuisOtavio13
+ * @version 1.1.0
+ */
 public class CodeValidatorService {
 
 	private static final Pattern LANGUAGE_SCOPED_RESTRICTION = Pattern.compile(

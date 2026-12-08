@@ -5,6 +5,12 @@ import dev.langchain4j.model.chat.request.ResponseFormatType;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchema;
 
+/**
+ * Builds the response format schema used for code validation.
+ *
+ * @author LuisOtavio13
+ * @version 1.1.0
+ */
 public class Schema {
 
 	public static ResponseFormat getResponseFormat() {

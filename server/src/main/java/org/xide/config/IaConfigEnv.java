@@ -2,6 +2,12 @@ package org.xide.config;
 
 import org.xide.utils.EnvRead;
 
+/**
+ * Provides configuration values used by the AI integration.
+ *
+ * @author LuisOtavio13
+ * @version 1.1.0
+ */
 public class IaConfigEnv {
 
 	private static String IA_HOST = "https://appearance-employee-bouquet-talked.trycloudflare.com";
