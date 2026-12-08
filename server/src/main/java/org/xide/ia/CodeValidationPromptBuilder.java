@@ -38,30 +38,10 @@ public final class CodeValidationPromptBuilder {
 		String safeRestriction = restrictionForLanguage(restriction, safeLanguage);
 		String safeBigO = (bigo == null || bigo.isBlank()) ? "not specified" : bigo;
 
-		return """
-				TARGET LANGUAGE:
-				%s
-
-				REFERENCE CODE EXAMPLES:
-				%s
-
-				TEACHER RESTRICTION:
-				<%s>
-				%s
-				</%s>
-
-				ALLOWED TIME COMPLEXITY:
-				<%s>
-				%s
-				</%s>
-
-				STUDENT SOURCE CODE:
-				<%s>
-				%s
-				</%s>
-				""".formatted(safeLanguage, examplesString, IaConfigEnv.getTegRestriction(), safeRestriction,
-				IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegRestriction(), safeBigO,
-				IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegCode(), safeCode, IaConfigEnv.getTegCode());
+		return SoutUtil.loadFromResources("ia/promat/user.txt")
+			.formatted(safeLanguage, examplesString, IaConfigEnv.getTegRestriction(), safeRestriction,
+					IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegRestriction(), safeBigO,
+					IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegCode(), safeCode, IaConfigEnv.getTegCode());
 	}
 
 	public static String restrictionForLanguage(String restriction, String language) {
