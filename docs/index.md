@@ -5,7 +5,7 @@ Welcome to the X-IDE documentation. This project is a Java 17 Maven multi-module
 ## Quick Navigation
 
 | Section | Description |
-|---------|-------------|
+| --------- | ------------- |
 | [Getting Started](getting-started/index.md) | Quick setup and first run |
 | [Architecture](architecture/overview.md) | System architecture and design |
 | [Configuration](reference/configuration.md) | Environment variables and settings |
@@ -14,6 +14,7 @@ Welcome to the X-IDE documentation. This project is a Java 17 Maven multi-module
 | [Submit Worker](submit/README.md) | Sandboxed execution, JSON examples and Python/Java clients |
 | [Development and Contributing](development.md) | Project patterns, local workflow, testing and packaging |
 | [Security](guides/security.md) | TLS, authentication, and limitations |
+| [Testing Client](testing/client.md) | How to run simulated test Ogro |
 
 ## Project Overview
 

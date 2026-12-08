@@ -59,10 +59,12 @@ Nginx serves as the single entry point for all external traffic:
 Hosted classroom folders are not proxied by Nginx: each room runs its own embedded
 HTTPS static file server on a published port (8083-8102 by default) and reuses the
 edge certificate, exported as a PKCS#12 keystore for the JVM.
+
 - **Security Headers**: Adds HSTS, X-Frame-Options, CSP headers
 - **WebSocket Upgrade**: Properly handles Connection: Upgrade for WebSocket connections
 
 The Nginx configuration is generated at container startup by `infra/nginx/docker-entrypoint.sh`, which:
+
 1. Detects or uses `TLS_HOST` for certificate SAN
 2. Generates RSA 2048-bit certificate with OpenSSL
 3. Writes Nginx configuration with correct upstream paths
@@ -79,6 +81,7 @@ The Javalin server runs on `127.0.0.1:8081` (internal only) and provides:
 - **File Upload Handling**: Multipart form processing for classroom materials
 
 Key controllers:
+
 - `HomeController` - Home page, dashboard
 - `StudentController` - Student listing, registration
 - `ClassroomController` - Classroom folder management, port assignment
@@ -133,6 +136,7 @@ MySQL 8.4 runs in a separate container, accessible only within the Compose netwo
 - **Timezone**: UTC (configured in Compose)
 
 Core tables:
+
 - `users` - Student/instructor accounts
 - `problems` - Programming problems
 - `restrictions` - Problem constraints
@@ -162,10 +166,13 @@ Standalone shaded JAR (`client/target/client-all.jar`):
 - **Pin Storage**: `~/.xide/trusted-certificates.properties`
 - **Automation Support**: `XIDE_TLS_FINGERPRINT` environment variable
 - **Message Format**: Uses `SocketMessage` protocol from common module
+- **Workspace**: Temporary `My Workspace` with file types limited to languages allowed by the active competition
+- **Editor and LSP**: Embeds SIMPLE-IDE; supported language servers are installed and launched locally by its LSP manager, with local syntax support as fallback
+- **Appearance**: SIMPLE-IDE theme and UI/editor font preferences apply to the exam window and embedded code examples
 
 ## Module Structure
 
-```
+```sh
 xide/
 ├── common/                 # Shared protocol
 │   └── src/main/java/org/xide/
@@ -282,7 +289,7 @@ sequenceDiagram
 ## Security Boundaries
 
 | Boundary | Protection |
-|----------|------------|
+| ---------- | ------------ |
 | External → Nginx | TLS 1.3, self-signed certificate |
 | Nginx → App | Internal Docker network, no TLS |
 | App → MySQL | Internal Docker network, password authentication |
@@ -300,6 +307,7 @@ ssl_prefer_server_ciphers on;
 ```
 
 Certificate details:
+
 - Self-signed RSA 2048-bit
 - SAN: TLS_HOST (or auto-detected LAN IP), localhost, 127.0.0.1
 - Validity: 365 days
@@ -393,7 +401,7 @@ The `full` and `site` bundles share one server image, built once per platform.
 ## Network Ports
 
 | Port | Service | Protocol | Exposure |
-|------|---------|----------|----------|
+| ------ | --------- | ---------- | ---------- |
 | 8443 | Nginx HTTPS/WSS | TCP | Published (LAN) |
 | 8081 | Javalin HTTP | TCP | Internal only |
 | 8082 | Tyrus WebSocket | TCP | Internal only |
@@ -404,7 +412,7 @@ The `full` and `site` bundles share one server image, built once per platform.
 ## Persistence
 
 | Volume | Purpose | Survives `down -v` |
-|--------|---------|-------------------|
+| -------- | --------- | ------------------- |
 | `mysql_data` | Database | No - deleted |
 | `uploads_data` | User uploads | No - deleted |
 | `tls_certs` | TLS certificates | No - deleted |

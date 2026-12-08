@@ -63,7 +63,7 @@ graph TB
 
 #### TOFU Pinning (Desktop Client)
 
-```
+```text
 First Connection:
 1. Client receives server certificate
 2. SHA-256 fingerprint calculated
@@ -121,7 +121,7 @@ worker's execution queue.
 ### Critical Limitations
 
 | Limitation | Impact | Mitigation |
-|------------|--------|------------|
+| ------------ | -------- | ------------ |
 | Plain text passwords | Database compromise exposes all credentials | Use only in trusted LAN; plan for bcrypt/Argon2 migration |
 | No rate limiting | Brute force attacks possible | Deploy behind firewall with rate limiting |
 | No audit logging | No trail of security events | Add audit logging to authentication endpoints |
@@ -132,7 +132,7 @@ worker's execution queue.
 ### Architecture Limitations
 
 | Limitation | Description |
-|------------|-------------|
+| ------------ | ------------- |
 | Self-signed certificates | No CA validation; vulnerable to MITM if first connection intercepted |
 | In-memory session store | Sessions lost on restart; no distributed session support |
 | No CSP for dynamic content | Thymeleaf templates may allow XSS if not careful |
@@ -143,6 +143,7 @@ worker's execution queue.
 ### For Production Classroom Use
 
 1. **Password Hashing**
+
    ```java
    // Add to UserRepository or authentication service
    PasswordEncoder encoder = new BCryptPasswordEncoder(12);
@@ -151,6 +152,7 @@ worker's execution queue.
    ```
 
 2. **Rate Limiting**
+
    ```java
    // Add to Javalin configuration
    app.before(ctx -> {
@@ -162,6 +164,7 @@ worker's execution queue.
    ```
 
 3. **Session Management**
+
    ```java
    // Add session expiry
    @WebSocketRoute("/auth/login")
@@ -172,6 +175,7 @@ worker's execution queue.
    ```
 
 4. **Database TLS**
+
    ```yaml
    # In compose.yaml
    mysql:
@@ -180,12 +184,14 @@ worker's execution queue.
    ```
 
 5. **Content Security Policy**
+
    ```nginx
    # In nginx.conf
    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';";
    ```
 
 6. **Audit Logging**
+
    ```java
    // Log security events
    auditLog.info("AUTH_SUCCESS user={} ip={}", userId, clientIp);
@@ -195,6 +201,7 @@ worker's execution queue.
 ### Network Hardening
 
 1. **Firewall Rules**
+
    ```bash
    # Allow only classroom subnet
    iptables -A INPUT -s 192.168.1.0/24 -p tcp --dport 8443 -j ACCEPT
@@ -210,6 +217,7 @@ worker's execution queue.
    - Block inter-student communication if not needed
 
 3. **Docker Network Security**
+
    ```yaml
    # In compose.yaml
    networks:
@@ -224,7 +232,7 @@ worker's execution queue.
 ### Assets to Protect
 
 | Asset | Value | Threats |
-|-------|-------|---------|
+| ------- | ------- | --------- |
 | Student credentials | High | Database theft, MITM, brute force |
 | Submitted code | Medium | Unauthorized access, modification |
 | Classroom materials | Low | Unauthorized distribution |
@@ -233,7 +241,7 @@ worker's execution queue.
 ### Attack Vectors
 
 | Vector | Likelihood | Impact | Current Mitigation |
-|--------|------------|--------|-------------------|
+| -------- | ------------ | -------- | ------------------- |
 | MITM on first TLS connection | Medium | High | TOFU pinning, fingerprint verification |
 | Credential stuffing | High | High | None (planned: rate limiting, hashing) |
 | Database exposure | Low | High | Private network, no published ports |
@@ -242,7 +250,7 @@ worker's execution queue.
 
 ### Trust Boundaries
 
-```
+```text
 Trusted Zone (Instructor Network):
 - Docker host
 - Instructor browser

@@ -5,7 +5,7 @@ Complete list of environment variables for `.env`.
 ## Required Variables
 
 | Variable | Description | Example |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `DB_NAME` | MySQL database name | `xide` |
 | `DB_USER` | MySQL application user | `xide` |
 | `DB_PASSWORD` | Application user password | `secure_password_123` |
@@ -16,7 +16,7 @@ Important: Replace the example passwords in `.env.example` before running `make 
 ## Network & TLS
 
 | Variable | Description | Default | Notes |
-|----------|-------------|---------|-------|
+| ---------- | ------------- | --------- | ------- |
 | `BIND_ADDRESS` | Host interface for published ports | `0.0.0.0` | Use `127.0.0.1` for local-only |
 | `HTTPS_PORT` | Published HTTPS/WSS port | `8443` | Change if port conflicts |
 | `DB_PORT` | Host port published for MySQL | `3306` | Change to `3307` (or another free port) when 3306 is busy; the container still listens on 3306 |
@@ -52,7 +52,7 @@ The entrypoint script (`infra/nginx/docker-entrypoint.sh`) uses OpenSSL to gener
 ## Classroom File Server
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `CLASSROOM_PORT_RANGE` | HTTPS port range for hosted folders | `8083-8102` |
 
 Each classroom folder gets a unique port from this range, and the same port is
@@ -68,6 +68,7 @@ busy.
 ### How Classroom Hosting Works
 
 When a user creates a classroom folder through the web UI:
+
 1. The server assigns an available port from the range
 2. An embedded static file server listens on that port and reuses the edge certificate
    (exported as `/etc/nginx/certs/server.p12` by the container entrypoint)
@@ -93,7 +94,7 @@ student: it authenticates the session and forwards execution requests. The worke
 knows the worker token and never receives credentials or student identity.
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `SUBMIT_ROLES` | Features served by this worker: `all`, or a comma-separated subset of `test`, `debug`, `submit` | `all` |
 | `SUBMIT_SERVER_URL` | Main server WebSocket endpoint; this is the actual connection target | `wss://full-server:8443/ws/submit` |
 | `SUBMIT_SERVER_IP` | Single allowed server address/hostname (pin) and the fixed full-server address on `submit-network`. Must resolve to the same host as `SUBMIT_SERVER_URL` | `172.20.0.10` |
@@ -144,7 +145,7 @@ Dockerfile can produce a combined image and role-specific images.
 ## Optional Features
 
 | Variable | Description | Default |
-|----------|-------------|---------|
+| ---------- | ------------- | --------- |
 | `MODEL_NAME` | Ollama model for AI features | `qwen2.5-coder:3b` |
 | `XIDE_SERVER_ROLE` | Server role: `full`, `site`, `websocket` | `full` |
 | `DEV_MODE` | Server development mode: `1` enables it, `0` disables it. Demo data is only seeded when `XIDE_SEED_DEMO_DATA=true` as well | `1` |
@@ -155,7 +156,7 @@ Dockerfile can produce a combined image and role-specific images.
 `full-server` container. It defaults to `1` when unset.
 
 | Value | Effect |
-|-------|--------|
+| ------- | -------- |
 | `1` | Development mode enabled. The demo user (`tester@xide.local` / `test`) is created **only** when `XIDE_SEED_DEMO_DATA=true` as well (`make run-dev-server` sets that flag) |
 | `0` | Development mode disabled. No demo user is created, even with `XIDE_SEED_DEMO_DATA=true` |
 
@@ -188,7 +189,7 @@ This allows deploying specialized instances for different purposes.
 These can be passed as `make` arguments:
 
 | Variable | Command | Default |
-|----------|---------|---------|
+| ---------- | --------- | --------- |
 | `MVN_ARGS` | Extra Maven arguments | empty |
 | `COMPOSE_ARGS` | Extra Docker Compose arguments | empty |
 | `CLIENT_ENDPOINT` | WebSocket endpoint for tests | `wss://localhost:8443/ws/socket` |
@@ -243,7 +244,7 @@ MODEL_NAME=qwen2.5-coder:3b
 ## Volume Persistence
 
 | Volume | Content | Survives `down -v` |
-|--------|---------|-------------------|
+| -------- | --------- | ------------------- |
 | `mysql_data` | Database files | No - deleted |
 | `uploads_data` | User uploads | No - deleted |
 | `tls_certs` | TLS certificates | No - deleted |

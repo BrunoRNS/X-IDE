@@ -12,9 +12,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.websocket.Session;
+import org.xide.config.SubmissionTimeouts;
 import org.xide.ia.CodeValidatorService;
 import org.xide.models.Problem;
+import org.xide.models.Soluction;
 import org.xide.models.User;
 import org.xide.models.enums.BigO;
 import org.xide.models.enums.Lang;
@@ -71,7 +76,8 @@ public final class SubmitController {
 				throw new IllegalArgumentException("Problem not found: " + problemId);
 			}
 
-			JsonNode result = SubmitWorkers.request("/submit", payload, submitWait(payload)).payload();
+			JsonNode workerPayload = buildWorkerPayload(payload, problem, language, code);
+			JsonNode result = SubmitWorkers.request("/submit", workerPayload, submitWait(workerPayload)).payload();
 			if (result == null || !result.isObject() || !result.path("passed").isBoolean()
 					|| !result.path("subtasks").isArray()) {
 				throw new IllegalStateException("Submit worker returned an invalid result");
@@ -114,6 +120,63 @@ public final class SubmitController {
 		catch (Exception error) {
 			throw new IllegalStateException("Could not save or review the submission", error);
 		}
+	}
+
+	/**
+	 * Builds the worker payload from the database problem definition. The test cases
+	 * (subtasks/cases) and the per-language time limit come from the stored problem, not
+	 * from the client request.
+	 */
+	private static JsonNode buildWorkerPayload(JsonNode request, Problem problem, Lang language, String code) {
+		List<Soluction> solutions = problem.getSoluctions();
+		if (solutions == null || solutions.isEmpty()) {
+			throw new IllegalArgumentException("Problem " + problem.getId() + " has no test cases configured");
+		}
+
+		ObjectMapper mapper = new ObjectMapper();
+		ObjectNode payload = mapper.createObjectNode();
+		payload.put("language", language.toString());
+		payload.put("code", code);
+		JsonNode fileName = request.get("fileName");
+		if (fileName != null && fileName.isTextual()) {
+			payload.put("fileName", fileName.asText());
+		}
+
+		long timeoutMs = resolveProblemTimeoutMs(problem, language, request);
+		payload.put("timeoutMs", timeoutMs);
+
+		ArrayNode cases = mapper.createArrayNode();
+		for (Soluction solution : solutions) {
+			ObjectNode testCase = mapper.createObjectNode();
+			testCase.put("input", solution.getIn() == null ? "" : solution.getIn());
+			testCase.put("expectedOutput", solution.getOut() == null ? "" : solution.getOut());
+			cases.add(testCase);
+		}
+
+		ObjectNode subtask = mapper.createObjectNode();
+		subtask.put("timeoutMs", timeoutMs);
+		subtask.set("cases", cases);
+
+		ArrayNode subtasks = mapper.createArrayNode();
+		subtasks.add(subtask);
+		payload.set("subtasks", subtasks);
+		return payload;
+	}
+
+	private static long resolveProblemTimeoutMs(Problem problem, Lang language, JsonNode request) {
+		Double configured = null;
+		if (problem.getTimes() != null) {
+			configured = problem.getTimes().get(language);
+		}
+		Long requested = requestTimeout(request);
+		if (configured != null && configured > 0) {
+			// problem_times stores the per-language limit (seconds in legacy data is
+			// unlikely;
+			// values are treated as milliseconds when large, seconds when small).
+			long fromDb = configured >= 1000 ? Math.round(configured) : Math.round(configured * 1000);
+			return SubmissionTimeouts.resolve(language.toString(), null, fromDb);
+		}
+		return SubmissionTimeouts.resolve(language.toString(), request.path("fileName").asText(null), requested);
 	}
 
 	private static Path storeCode(User user, Problem problem, Lang language, String code) throws IOException {
@@ -191,14 +254,22 @@ public final class SubmitController {
 	}
 
 	private static long submitWait(JsonNode payload) {
-		long defaultTimeout = payload.path("timeoutMs").asLong(5_000);
+		String language = payload.path("language").asText(null);
+		String fileName = payload.path("fileName").asText(null);
+		Long requestedDefault = requestTimeout(payload);
+		long defaultTimeout = SubmissionTimeouts.resolve(language, fileName, requestedDefault);
 		long total = SandboxRequests.COMPILE_GRACE_MS;
 		for (JsonNode subtask : payload.path("subtasks")) {
-			long timeout = subtask.path("timeoutMs").asLong(defaultTimeout);
+			long timeout = SubmissionTimeouts.resolveRequestedTimeout(requestTimeout(subtask), defaultTimeout);
 			int cases = Math.max(1, subtask.path("cases").size());
 			total += timeout * cases;
 		}
 		return SandboxRequests.bounded(total);
+	}
+
+	private static Long requestTimeout(JsonNode request) {
+		JsonNode timeout = request.get("timeoutMs");
+		return timeout != null && timeout.isNumber() ? timeout.longValue() : null;
 	}
 
 }

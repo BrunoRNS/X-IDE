@@ -68,4 +68,8 @@ public record Subtask(Long timeoutMs, Integer memoryMb, List<TestCase> cases) {
 		return subtasks == null ? List.of() : List.copyOf(subtasks);
 	}
 
+	public List<TestCase> getCases() {
+		return cases;
+	}
+
 }
