@@ -1,6 +1,7 @@
 package org.xide.editor.ui;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -34,8 +35,9 @@ class EditorSimpleIdeTreeTest {
 		Path temporaryFolder;
 		try {
 			assertNotNull(editor);
-			assertNotNull(editor.getComponent(0));
-			JSplitPane split = (JSplitPane) editor.getComponent(0);
+			JSplitPane workspace = findComponent(editor, JSplitPane.class);
+			assertNotNull(workspace);
+			JSplitPane split = (JSplitPane) workspace.getTopComponent();
 			JScrollPane treeScroll = (JScrollPane) split.getLeftComponent();
 			Tree tree = (Tree) treeScroll.getViewport().getView();
 			assertThat(tree.getTransferHandler()).isNotNull();
@@ -59,6 +61,21 @@ class EditorSimpleIdeTreeTest {
 		}
 		assertThat(Files.exists(workspacePath)).isFalse();
 		assertThat(Files.exists(temporaryFolder)).isFalse();
+	}
+
+	private static <T extends Component> T findComponent(Container container, Class<T> type) {
+		for (Component child : container.getComponents()) {
+			if (type.isInstance(child)) {
+				return type.cast(child);
+			}
+			if (child instanceof Container nested) {
+				T found = findComponent(nested, type);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 }

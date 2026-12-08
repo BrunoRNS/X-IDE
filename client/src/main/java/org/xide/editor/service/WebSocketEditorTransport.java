@@ -1,4 +1,4 @@
-package org.xide.editor.service.transport;
+package org.xide.editor.service;
 
 import java.util.Map;
 import java.util.concurrent.Future;

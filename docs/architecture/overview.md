@@ -168,7 +168,15 @@ Standalone shaded JAR (`client/target/client-all.jar`):
 - **Message Format**: Uses `SocketMessage` protocol from common module
 - **Workspace**: Temporary `My Workspace` with file types limited to languages allowed by the active competition
 - **Editor and LSP**: Embeds SIMPLE-IDE; supported language servers are installed and launched locally by its LSP manager, with local syntax support as fallback
+- **Editor tab**: `XEditor` composes the SIMPLE-IDE file tree and source editor with the whole-program console and the Test, Debug and Submit controls
+- **Program input**: The console input is a free multiline block; Enter inserts a line break, partial input is never submitted, and Test and Debug send the complete text once
+- **Remote execution**: `ExecutionController` sends Test and Submit, while `DebugSessionController` owns the remote debug lifecycle; both depend on the `EditorTransport` seam, implemented over the client WebSocket
 - **Appearance**: SIMPLE-IDE theme and UI/editor font preferences apply to the exam window and embedded code examples
+
+The editor UI is split by responsibility under `org.xide.editor`: `service/` holds source
+snapshots and request payloads, `service/transport/` isolates the WebSocket dependency,
+and `ui/` contains the `XEditor` composition root plus the `actions`, `execution`,
+`debug`, `debug/remote` and `debug/view` collaborators.
 
 ## Module Structure
 
@@ -180,11 +188,15 @@ xide/
 │       └── sockets/        # Annotations, router, scanner
 ├── client/                 # Swing desktop client
 │   └── src/main/java/org/xide/
+│       ├── actions/        # UI actions (login)
 │       ├── client/         # Main, socket client
 │       ├── config/         # Client configuration
 │       ├── controller/     # UI controllers
+│       ├── editor/         # Exam editor tab (service + ui collaborators)
 │       ├── frame/          # Swing frames/holders
-│       └── ui/             # UI components, menu
+│       ├── problem/        # Problem selection and details
+│       ├── ui/             # Shared UI components, menu
+│       └── utils/          # Client utilities
 ├── server/                 # Web + WebSocket server
 │   └── src/main/java/org/xide/
 │       ├── http/           # Javalin controllers, DTOs, services

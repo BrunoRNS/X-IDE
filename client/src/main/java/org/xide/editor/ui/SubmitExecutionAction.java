@@ -1,4 +1,4 @@
-package org.xide.editor.ui.execution.actions;
+package org.xide.editor.ui;
 
 import java.util.Map;
 import java.util.Objects;
@@ -6,7 +6,6 @@ import java.util.Objects;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.xide.editor.service.EditorSource;
 import org.xide.editor.service.ExecutionRequestFactory;
-import org.xide.editor.ui.execution.ExecutionAction;
 import org.xide.problem.dto.ProblemDTO;
 
 import io.simpleide.language.io.OutputType;
