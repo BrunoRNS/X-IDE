@@ -17,6 +17,8 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      IA_HOST: http://server-ai:11434
+      SUBMISSION_DIR: /opt/xide/submissions
       SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
       SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
@@ -35,6 +37,7 @@ services:
     volumes:
       - tls_certs:/etc/nginx/certs
       - uploads_data:/opt/xide/uploads
+      - submission_data:/opt/xide/submissions
 
   mysql:
     image: ${XIDE_DB_IMAGE:-mysql:8.4}
@@ -127,6 +130,7 @@ volumes:
   ollama_data:
   tls_certs:
   uploads_data:
+  submission_data:
   submit_workspace:
 networks:
   xide-network:

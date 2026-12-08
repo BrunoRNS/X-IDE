@@ -8,6 +8,7 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 
 ```json
 {
+  "problemId": 1,
   "language": "python3",
   "fileName": "main.py",
   "code": "print(sum(map(int, input().split())))\n",
@@ -33,6 +34,7 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 }
 ```
 
+- `problemId` is the database id of the problem being submitted.
 - `language` is the language id; when absent, it is inferred from `fileName`.
 - `timeoutMs` and `memoryMb` are the request-wide defaults. A subtask timeout overrides
   the request timeout; when both are absent, the language-specific worker default applies.
@@ -52,17 +54,28 @@ Kotlin 4×.
 ## Response
 
 ```json
-{ "subtasks": [true, false], "passed": false }
+{
+  "subtasks": [true, false],
+  "passed": false,
+  "submissionId": 42,
+  "codeReviewPassed": null,
+  "codeReviewError": null
+}
 ```
 
 `subtasks` has one boolean per requested subtask, in request order. `passed` is `true`
 only when every subtask passed. No time or timing field is returned: the response only
-reports pass/fail per subtask and overall. A compilation failure fails every subtask.
+reports pass/fail per subtask and overall. `submissionId` is the persisted database id.
+When all tests pass, `codeReviewPassed` reports the optional AI review; the review does
+not change the judge result. It is `null` when the tests fail or the review is unavailable,
+in which case `codeReviewError` explains the temporary failure. A compilation failure
+fails every subtask.
 
 ## Example
 
 ```json
 {
+  "problemId": 1,
   "language": "python3",
   "fileName": "main.py",
   "code": "print(sum(map(int, input().split())))\n",
@@ -78,7 +91,13 @@ reports pass/fail per subtask and overall. A compilation failure fails every sub
 The first subtask passes and the second fails, so the response is:
 
 ```json
-{ "subtasks": [true, false], "passed": false }
+{
+  "subtasks": [true, false],
+  "passed": false,
+  "submissionId": 42,
+  "codeReviewPassed": null,
+  "codeReviewError": null
+}
 ```
 
 `python3 scripts/verify-submit.py` runs exactly this check against a running stack.

@@ -69,6 +69,8 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in the root .env file}
       DB_USER: ${DB_USER:?Set DB_USER in the root .env file}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
+      IA_HOST: ${IA_HOST:-https://appearance-employee-bouquet-talked.trycloudflare.com}
+      SUBMISSION_DIR: /opt/xide/submissions
       SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?No submit worker token registered - set SUBMIT_WORKER_TOKEN in .env (make run-dev-server generates one automatically)}
       SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
@@ -86,6 +88,7 @@ services:
     volumes:
       - tls_certs:/etc/nginx/certs
       - uploads_data:/opt/xide/uploads
+      - submission_data:/opt/xide/submissions
 
   mysql:
     image: xide-database:local
@@ -195,6 +198,7 @@ volumes:
   ollama_data:
   tls_certs:
   uploads_data:
+  submission_data:
   submit_workspace:
 
 networks:

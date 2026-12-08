@@ -1,14 +1,36 @@
 package org.xide.sockets.controllers.submit;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.websocket.Session;
+import org.xide.ia.CodeValidatorService;
+import org.xide.models.Problem;
+import org.xide.models.User;
+import org.xide.models.enums.BigO;
+import org.xide.models.enums.Lang;
+import org.xide.models.enums.SubmissionState;
 import org.xide.protocol.SocketMessage;
+import org.xide.repository.ProblemRepository;
+import org.xide.repository.SubmissionRepository;
+import org.xide.sockets.ClientSessions;
 import org.xide.sockets.SandboxRequests;
 import org.xide.sockets.SubmitWorkers;
 import org.xide.sockets.annotations.WebSocketController;
 import org.xide.sockets.annotations.WebSocketRoute;
+import org.xide.utils.EnvRead;
 
 /**
- * Student-facing route that forwards submissions to the isolated submit worker.
+ * Student-facing route that executes, persists, and optionally reviews submissions.
  *
  * <p>
  * The worker correlates every response by the request id, so concurrent submissions do
@@ -22,15 +44,150 @@ import org.xide.sockets.annotations.WebSocketRoute;
 @WebSocketController
 public final class SubmitController {
 
+	private static final Logger LOGGER = Logger.getLogger(SubmitController.class.getName());
+
 	/**
-	 * Forwards a {@code /submit} request.
+	 * Executes and records a {@code /submit} request. The payload must include
+	 * {@code problemId}, {@code language}, and {@code code} in addition to the worker
+	 * request fields.
 	 * @param request request frame
-	 * @return the worker's {@code SubmitResult} JSON
+	 * @param session authenticated student session
+	 * @return the worker verdict, persisted submission id, and optional AI review
 	 */
 	@WebSocketRoute(value = "/submit", protectedRoute = true)
-	public Object submit(SocketMessage request) {
+	public SubmitResponse submit(SocketMessage request, Session session) {
 		JsonNode payload = SandboxRequests.requirePayload(request, "/submit");
-		return SubmitWorkers.request("/submit", payload, submitWait(payload)).payload();
+		User user = ClientSessions.getUser(session);
+		if (user == null || user.getId() == null) {
+			throw new IllegalArgumentException("A logged-in student is required to submit code");
+		}
+		long problemId = requiredPositiveLong(payload, "problemId");
+		String code = requiredText(payload, "code");
+		Lang language = Lang.fromDatabase(requiredText(payload, "language"));
+
+		try {
+			Problem problem = ProblemRepository.selectProblemById(problemId);
+			if (problem == null) {
+				throw new IllegalArgumentException("Problem not found: " + problemId);
+			}
+
+			JsonNode result = SubmitWorkers.request("/submit", payload, submitWait(payload)).payload();
+			if (result == null || !result.isObject() || !result.path("passed").isBoolean()
+					|| !result.path("subtasks").isArray()) {
+				throw new IllegalStateException("Submit worker returned an invalid result");
+			}
+			boolean passed = result.path("passed").booleanValue();
+			List<Boolean> subtasks = readSubtasks(result.path("subtasks"));
+			Path sourceFile = storeCode(user, problem, language, code);
+			long submissionId;
+			try {
+				submissionId = SubmissionRepository.insertSubmission(user.getId(), problem.getId(), sourceFile,
+						passed ? SubmissionState.ACCEPTED : SubmissionState.WA);
+			}
+			catch (Exception error) {
+				try {
+					Files.deleteIfExists(sourceFile);
+				}
+				catch (IOException cleanupError) {
+					error.addSuppressed(cleanupError);
+				}
+				throw error;
+			}
+
+			Boolean codeReviewPassed = null;
+			String codeReviewError = null;
+			if (passed) {
+				try {
+					codeReviewPassed = new CodeValidatorService().validateCode(code, language.toString(),
+							problem.getRestriction(), problem.getExamples(), complexityName(problem.getBigO()));
+				}
+				catch (Exception error) {
+					LOGGER.log(Level.WARNING, "AI code review failed for submission " + submissionId, error);
+					codeReviewError = "Code review is temporarily unavailable.";
+				}
+			}
+			return new SubmitResponse(subtasks, passed, submissionId, codeReviewPassed, codeReviewError);
+		}
+		catch (IllegalArgumentException | IllegalStateException error) {
+			throw error;
+		}
+		catch (Exception error) {
+			throw new IllegalStateException("Could not save or review the submission", error);
+		}
+	}
+
+	private static Path storeCode(User user, Problem problem, Lang language, String code) throws IOException {
+		String configuredDirectory = EnvRead.get("SUBMISSION_DIR");
+		Path root = configuredDirectory == null || configuredDirectory.isBlank() ? Path.of("data", "submissions")
+				: Path.of(configuredDirectory);
+		Path directory = root.resolve(user.getId().toString()).resolve(problem.getId().toString());
+		Files.createDirectories(directory);
+		Path sourceFile = directory.resolve(UUID.randomUUID() + extension(language)).toAbsolutePath().normalize();
+		Files.writeString(sourceFile, code, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW,
+				StandardOpenOption.WRITE);
+		return sourceFile;
+	}
+
+	private static String extension(Lang language) {
+		return switch (language) {
+			case PYTHON -> ".py";
+			case KOTLIN -> ".kt";
+			case JAVA -> ".java";
+			case CPP -> ".cpp";
+			case C -> ".c";
+			case RUST -> ".rs";
+			case GO -> ".go";
+			case GROOVY -> ".groovy";
+			case JAVASCRIPT -> ".js";
+		};
+	}
+
+	private static String complexityName(BigO complexity) {
+		if (complexity == null) {
+			return null;
+		}
+		return switch (complexity) {
+			case N1 -> "O(1)";
+			case LOGN -> "O(log n)";
+			case N -> "O(n)";
+			case NLOGN -> "O(n log n)";
+			case Ne2 -> "O(n^2)";
+			case Ne3 -> "O(n^3)";
+		};
+	}
+
+	private static long requiredPositiveLong(JsonNode payload, String field) {
+		JsonNode value = payload.get(field);
+		if (value == null || !value.canConvertToLong() || value.longValue() <= 0) {
+			throw new IllegalArgumentException("Missing or invalid " + field + " for /submit");
+		}
+		return value.longValue();
+	}
+
+	private static String requiredText(JsonNode payload, String field) {
+		JsonNode value = payload.get(field);
+		if (value == null || !value.isTextual()) {
+			throw new IllegalArgumentException("Missing or invalid " + field + " for /submit");
+		}
+		return value.textValue();
+	}
+
+	private static List<Boolean> readSubtasks(JsonNode values) {
+		List<Boolean> subtasks = new ArrayList<>(values.size());
+		for (JsonNode value : values) {
+			if (!value.isBoolean()) {
+				throw new IllegalStateException("Submit worker returned an invalid subtask result");
+			}
+			subtasks.add(value.booleanValue());
+		}
+		return subtasks;
+	}
+
+	public record SubmitResponse(List<Boolean> subtasks, boolean passed, long submissionId, Boolean codeReviewPassed,
+			String codeReviewError) {
+		public SubmitResponse {
+			subtasks = List.copyOf(subtasks);
+		}
 	}
 
 	private static long submitWait(JsonNode payload) {
