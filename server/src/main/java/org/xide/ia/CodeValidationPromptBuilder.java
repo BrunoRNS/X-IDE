@@ -11,6 +11,7 @@ import org.xide.utils.SoutUtil;
 
 /**
  * Builds and sanitizes prompt text for code validation requests.[
+ *
  * @author LuisOtavio13
  * @version 1.1.0
  */
