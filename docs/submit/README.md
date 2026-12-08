@@ -25,6 +25,9 @@ Key rules:
 - `/test` and `/submit` run synchronously on one FIFO queue and answer once;
 - `/debug` acknowledges immediately and streams `/debug/event` frames;
 - standard input is delivered once and closed (EOF);
+- the desktop editor's console is a whole-input block: Enter inserts a line break, Test and
+  Debug send the complete text once, and `/submit` sends only the selected problem's id
+  (the server builds the subtasks from the stored solutions) instead of the console input;
 - debug events carry a server-generated `requestId` and are delivered only to the student
   that started the session; `/debug/control` checks the same ownership;
 - the worker accepts a single main-server address, captured at startup. To change it, update
@@ -163,7 +166,7 @@ Events on `/debug/event`:
 
 ```json
 { "requestId": "uuid", "state": "stopped", "message": "thread 1: breakpoint", "terminal": false }
-{ "requestId": "uuid", "state": "output", "output": "oi", "terminal": false }
+{ "requestId": "uuid", "state": "output", "output": "hello", "terminal": false }
 { "requestId": "uuid", "state": "continued", "terminal": false }
 { "requestId": "uuid", "state": "terminated", "terminal": true }
 ```
@@ -175,7 +178,7 @@ Timeout without reaching a breakpoint:
   "requestId": "uuid",
   "state": "timeout",
   "terminal": true,
-  "message": "Tempo limite de execução atingido sem ponto de parada"
+  "message": "Execution timed out before reaching a breakpoint"
 }
 ```
 
@@ -189,6 +192,10 @@ Control payload on `/debug/control` (`resume`, `pause`, `stepOver`, `stepInto`, 
 ```json
 { "requestId": "uuid", "action": "stepOver" }
 ```
+
+The desktop editor uses the SIMPLE-IDE I/O panel controls to send these commands and
+displays remote events there; it does not start a local debug adapter. See
+[the debug client guide](debug.md#desktop-client) for its lifecycle and behavior.
 
 ## `/sandbox/status`
 

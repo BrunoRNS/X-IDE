@@ -14,7 +14,7 @@ import worker_client as client
 import language_cases as cases
 
 TERMINAL_STATES = {"terminated", "error"}
-TIMEOUT_MESSAGE = "Tempo limite de execução atingido sem ponto de parada"
+TIMEOUT_MESSAGE = "Execution timed out before reaching a breakpoint"
 
 
 def payload(language: str, file_name: str, code: str, breakpoints: list[int] | None = None,

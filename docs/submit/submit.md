@@ -101,3 +101,9 @@ The first subtask passes and the second fails, so the response is:
 ```
 
 `python3 scripts/verify-submit.py` runs exactly this check against a running stack.
+
+## Desktop client
+
+The Submit button sends the current file and the selected problem's id; the server builds
+the subtasks from the problem's stored solutions. The console input is used by Test and
+Debug, not by `/submit`.

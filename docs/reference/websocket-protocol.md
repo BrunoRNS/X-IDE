@@ -381,7 +381,7 @@ Start request:
   "language": "python3",
   "fileName": "main.py",
   "code": "print(input())\n",
-  "input": "oi\n",
+  "input": "hello\n",
   "breakpoints": [2],
   "timeoutMs": 120000
 }
@@ -404,7 +404,7 @@ Events are pushed on `/debug/event` only to the student session that started the
 
 ```json
 { "requestId": "uuid", "state": "stopped", "message": "thread 1: breakpoint", "terminal": false }
-{ "requestId": "uuid", "state": "output", "output": "oi", "terminal": false }
+{ "requestId": "uuid", "state": "output", "output": "hello", "terminal": false }
 { "requestId": "uuid", "state": "terminated", "terminal": true }
 ```
 
@@ -416,7 +416,7 @@ consume it. A session that never stops emits:
   "requestId": "uuid",
   "state": "timeout",
   "terminal": true,
-  "message": "Tempo limite de execução atingido sem ponto de parada"
+  "message": "Execution timed out before reaching a breakpoint"
 }
 ```
 
