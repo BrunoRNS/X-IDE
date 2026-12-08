@@ -411,7 +411,7 @@ endif
 # static asset edits are picked up on browser refresh; restart is only needed
 # for Java source changes (rebuild with: make package-server && docker compose
 # --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build full-server).
-run-dev-server: configure package-server ensure-network
+run-dev-server: configure package-server package-submit ensure-network 
 	$(if $(TLS_HOST_AUTO),$(info TLS_HOST not set; auto-detected LAN IP: $(LAN_IP)),$(if $(TLS_HOST_VALUE),,$(info No LAN IP detected and no TLS_HOST set; the stack will fall back to localhost.)))
 	$(COMPOSE) build full-server
 	$(info Dev mode: server/src/main/resources is bind-mounted; edit templates/*.html or public/* and refresh the browser.)
@@ -447,7 +447,7 @@ worker-status:
 	$(COMPOSE) --profile $(WORKER_ROLE) ps $(COMPOSE_ARGS) worker-$(WORKER_ROLE)
 	$(COMPOSE) --profile $(WORKER_ROLE) exec -T worker-$(WORKER_ROLE) java -jar /opt/xide/submit-all.jar --check-toolchains
 
-run-model: configure
+run-model: configure ensure-network
 	$(COMPOSE) up -d --wait $(COMPOSE_ARGS) ollama
 	$(COMPOSE) exec -T ollama ollama pull "$(MODEL_NAME)"
 

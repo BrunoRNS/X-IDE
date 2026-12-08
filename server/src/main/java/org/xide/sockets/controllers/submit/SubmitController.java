@@ -145,7 +145,7 @@ public final class SubmitController {
 			payload.put("fileName", fileName.asText());
 		}
 
-		long timeoutMs = resolveProblemTimeoutMs(problem, language, request);
+		long timeoutMs = SubmitService.getTimeLimit(problem, language);
 		payload.put("timeoutMs", timeoutMs);
 
 		ArrayNode cases = mapper.createArrayNode();
@@ -164,22 +164,6 @@ public final class SubmitController {
 		subtasks.add(subtask);
 		payload.set("subtasks", subtasks);
 		return payload;
-	}
-
-	private static long resolveProblemTimeoutMs(Problem problem, Lang language, JsonNode request) {
-		Double configured = null;
-		if (problem.getTimes() != null) {
-			configured = problem.getTimes().get(language);
-		}
-		Long requested = requestTimeout(request);
-		if (configured != null && configured > 0) {
-			// problem_times stores the per-language limit (seconds in legacy data is
-			// unlikely;
-			// values are treated as milliseconds when large, seconds when small).
-			long fromDb = configured >= 1000 ? Math.round(configured) : Math.round(configured * 1000);
-			return SubmissionTimeouts.resolve(language.toString(), null, fromDb);
-		}
-		return SubmissionTimeouts.resolve(language.toString(), request.path("fileName").asText(null), requested);
 	}
 
 	private static Path storeCode(User user, Problem problem, Lang language, String code) throws IOException {
