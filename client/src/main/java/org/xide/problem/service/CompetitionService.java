@@ -64,6 +64,11 @@ public final class CompetitionService {
 		SUPPORT.firePropertyChange("competitionEndTime", previous, current);
 	}
 
+	public static void clear() {
+		setCompetitionTime(-1);
+		setCompetitionEndTime(-1);
+	}
+
 	public static void addListener(PropertyChangeListener listener) {
 		SUPPORT.addPropertyChangeListener(listener);
 	}

@@ -1,6 +1,7 @@
 package org.xide.sockets.controllers.test;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.xide.config.SubmissionTimeouts;
 import org.xide.protocol.SocketMessage;
 import org.xide.sockets.SandboxRequests;
 import org.xide.sockets.SubmitWorkers;
@@ -29,7 +30,7 @@ public final class TestController {
 	@WebSocketRoute(value = "/test", protectedRoute = true)
 	public Object test(SocketMessage request) {
 		JsonNode payload = SandboxRequests.requirePayload(request, "/test");
-		long clientTimeoutMs = payload.path("timeoutMs").asLong(5_000);
+		long clientTimeoutMs = SubmissionTimeouts.resolve(payload);
 		long wait = SandboxRequests.bounded(clientTimeoutMs + SandboxRequests.COMPILE_GRACE_MS);
 		return SubmitWorkers.request("/test", payload, wait).payload();
 	}

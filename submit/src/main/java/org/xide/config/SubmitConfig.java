@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
+import org.xide.language.LanguageTimeouts;
+
 /**
  * Runtime configuration of the isolated worker, read from the container environment.
  *
@@ -106,12 +108,14 @@ public final class SubmitConfig {
 				env("SUBMIT_WORKER_TOKEN", null), pathEnv("SUBMIT_TLS_CERT", "/etc/nginx/certs/server.crt"),
 				pathEnv("SUBMIT_WORKSPACE", "/var/lib/xide/submit"), pathEnv("SUBMIT_NSJAIL_PATH", "/usr/sbin/nsjail"),
 				booleanEnv("SUBMIT_REQUIRE_NSJAIL", true), intEnv("SUBMIT_SANDBOX_UID", 65534),
-				intEnv("SUBMIT_SANDBOX_GID", 65534), longEnv("SUBMIT_DEFAULT_TIMEOUT_MS", 5_000),
-				longEnv("SUBMIT_MAX_TIMEOUT_MS", 60_000), longEnv("SUBMIT_COMPILE_TIMEOUT_MS", 30_000),
-				intEnv("SUBMIT_MAX_OUTPUT_BYTES", 1_048_576), intEnv("SUBMIT_MEMORY_MB", 256),
-				intEnv("SUBMIT_QUEUE_CAPACITY", 64), booleanEnv("SUBMIT_DEBUG_ENABLED", true),
-				longEnv("SUBMIT_DEBUG_TIMEOUT_MS", 120_000), longEnv("SUBMIT_RECONNECT_DELAY_MS", 5_000),
-				booleanEnv("SUBMIT_VALIDATE_TOOLCHAINS", true), rolesEnv("SUBMIT_ROLES", "all"));
+				intEnv("SUBMIT_SANDBOX_GID", 65534),
+				longEnv("SUBMIT_DEFAULT_TIMEOUT_MS", LanguageTimeouts.DEFAULT_BASE_TIMEOUT_MS),
+				longEnv("SUBMIT_MAX_TIMEOUT_MS", LanguageTimeouts.DEFAULT_MAX_TIMEOUT_MS),
+				longEnv("SUBMIT_COMPILE_TIMEOUT_MS", 30_000), intEnv("SUBMIT_MAX_OUTPUT_BYTES", 1_048_576),
+				intEnv("SUBMIT_MEMORY_MB", 256), intEnv("SUBMIT_QUEUE_CAPACITY", 64),
+				booleanEnv("SUBMIT_DEBUG_ENABLED", true), longEnv("SUBMIT_DEBUG_TIMEOUT_MS", 120_000),
+				longEnv("SUBMIT_RECONNECT_DELAY_MS", 5_000), booleanEnv("SUBMIT_VALIDATE_TOOLCHAINS", true),
+				rolesEnv("SUBMIT_ROLES", "all"));
 	}
 
 	private static String hostOf(String url) {

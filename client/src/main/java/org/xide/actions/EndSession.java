@@ -13,6 +13,8 @@ import org.xide.ExamIntegrityMonitor;
 import org.xide.client.sockets.WebSocketClient;
 import org.xide.frame.holders.LoginFrameHolder;
 import org.xide.frame.holders.MainFrameHolder;
+import org.xide.problem.service.CompetitionService;
+import org.xide.problem.service.ProblemService;
 
 /**
  * Swing action that ends the exam session. Asks for confirmation, sends {@code
@@ -65,6 +67,8 @@ public class EndSession implements ActionListener {
 
 		SwingUtilities.invokeLater(() -> {
 			ExamIntegrityMonitor.stop();
+			ProblemService.clear();
+			CompetitionService.clear();
 			MainFrameHolder.disposeFrame();
 			LoginFrameHolder.startFrame();
 		});

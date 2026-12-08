@@ -1,6 +1,7 @@
 package org.xide.sockets.controllers.submit;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.xide.config.SubmissionTimeouts;
 import org.xide.protocol.SocketMessage;
 import org.xide.sockets.SandboxRequests;
 import org.xide.sockets.SubmitWorkers;
@@ -34,14 +35,22 @@ public final class SubmitController {
 	}
 
 	private static long submitWait(JsonNode payload) {
-		long defaultTimeout = payload.path("timeoutMs").asLong(5_000);
+		String language = payload.path("language").asText(null);
+		String fileName = payload.path("fileName").asText(null);
+		Long requestedDefault = requestTimeout(payload);
+		long defaultTimeout = SubmissionTimeouts.resolve(language, fileName, requestedDefault);
 		long total = SandboxRequests.COMPILE_GRACE_MS;
 		for (JsonNode subtask : payload.path("subtasks")) {
-			long timeout = subtask.path("timeoutMs").asLong(defaultTimeout);
+			long timeout = SubmissionTimeouts.resolveRequestedTimeout(requestTimeout(subtask), defaultTimeout);
 			int cases = Math.max(1, subtask.path("cases").size());
 			total += timeout * cases;
 		}
 		return SandboxRequests.bounded(total);
+	}
+
+	private static Long requestTimeout(JsonNode request) {
+		JsonNode timeout = request.get("timeoutMs");
+		return timeout != null && timeout.isNumber() ? timeout.longValue() : null;
 	}
 
 }

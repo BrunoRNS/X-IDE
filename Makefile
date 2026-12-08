@@ -111,7 +111,7 @@ endif
 .PHONY: all build-client build-server build-server-image build-common build-integration build-all package-all package-server package-client package-server-bundles jpackage
 .PHONY: build-submit package-submit test-submit submit-verify run-submit run-worker worker-logs worker-status submit-logs submit-status verify-worker verify-test verify-debug verify-submit
 .PHONY: test-client test-server test-common test-integration test-all
-.PHONY: run-server run-dev-server stop-server server-logs stack-status
+.PHONY: run-server run-dev-server run-ogro-test stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
 .PHONY: run-model ensure-network
 .PHONY: format lint imports-check imports-apply line-endings-check line-endings-apply
@@ -217,6 +217,8 @@ Runtime:
                                       refresh the browser (no rebuild). Java
                                       changes still require package-server and
                                       an image rebuild/restart.
+  run-ogro-test                       Run Ogro in a dedicated Docker project
+                                      with a private database and submit worker.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.
@@ -420,6 +422,10 @@ ifeq ($(POSIX_SHELL),1)
 else
 	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 endif
+
+run-ogro-test: package-server package-submit
+	$(MVNW) $(MVN_ARGS) -B -ntp -pl client -am -DskipTests package
+	python3 infra/ogro/run.py
 
 run-submit: configure package-submit ensure-network
 	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit

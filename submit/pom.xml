@@ -48,19 +48,23 @@
         The SIMPLE-IDE `simpleide` artifact is a self-contained distribution JAR:
         every compile/runtime dependency (LSP4J, Jackson, the embedded bytecode
         compiler, the DAP registry) is already bundled inside it. The submit
-        container only needs the language and DAP APIs, so the transitive
-        dependency graph is excluded to keep resolution fast and deterministic.
+        container only needs the language and DAP APIs, so unrelated desktop and
+        PDF dependencies are excluded from resolution.
         The JAR is copied next to the worker instead of being shaded, because it
         is much larger than the worker itself.
         -->
         <dependency>
-            <groupId>com.github.BrunoRNS.SIMPLE-IDE</groupId>
-            <artifactId>simpleide</artifactId>
+            <groupId>com.github.BrunoRNS</groupId>
+            <artifactId>SIMPLE-IDE</artifactId>
             <version>${simpleide.version}</version>
             <exclusions>
                 <exclusion>
-                    <groupId>*</groupId>
+                    <groupId>org.openjfx</groupId>
                     <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>xml-apis</groupId>
+                    <artifactId>xml-apis-ext</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

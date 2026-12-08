@@ -14,7 +14,7 @@ All WebSocket communication uses the `SocketMessage` record from the `common` mo
 ```
 
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
+| ------- | ------ | ---------- | ------------- |
 | `route` | String | Yes | WebSocket route (e.g., `/develop/ping`) |
 | `payload` | JSON | No | Route-specific data; may be an object, a string or `null` |
 | `response` | Boolean | No | `true` marks a reply; omitted when `false` |
@@ -50,9 +50,11 @@ See [the submit worker guide](../submit/README.md) and the worker routes below.
 ### Authentication Routes
 
 #### `/auth/login`
+
 Authenticates a user against the database.
 
 **Request Payload:**
+
 ```json
 {
   "email": "string",
@@ -61,16 +63,19 @@ Authenticates a user against the database.
 ```
 
 **Response Payload (success):**
+
 ```json
 { "status": "sucess" }
 ```
 
 **Response Payload (failure):**
+
 ```json
 { "status": "invalid" }
 ```
 
 #### `/auth/logout`
+
 Removes the requesting session from the logged-in set.
 
 **Request Payload:** Empty object `{}`
@@ -80,6 +85,7 @@ Removes the requesting session from the logged-in set.
 ### Development Routes
 
 #### `/develop/ping`
+
 Simple health check. Returns the text payload `pong`.
 
 **Request Payload:** the string `"ping"`
@@ -87,11 +93,13 @@ Simple health check. Returns the text payload `pong`.
 **Response Payload:** the string `"pong"`
 
 #### `/develop/ping-clients`
+
 Pushes a ping to every connected client. Used for testing broadcast functionality.
 
 **Request Payload:** Empty object `{}`
 
 Each connected client receives a frame on `/develop/ping-clients`:
+
 ```json
 {
   "route": "/develop/ping-clients",
@@ -101,11 +109,13 @@ Each connected client receives a frame on `/develop/ping-clients`:
 ```
 
 #### `/develop/last-pong`
+
 Returns the last pong recorded from a client.
 
 **Request Payload:** Empty object `{}`
 
 **Response Payload:**
+
 ```json
 {
   "lastPong": 1699999999999,
@@ -116,25 +126,36 @@ Returns the last pong recorded from a client.
 ### Competition Routes
 
 #### `/competition/time-to-start`
+
 Returns the number of seconds until the competition starts, `-1` when no start date is
 configured, or `0` once the start time has passed.
 
 #### `/competition/time-to-end`
+
 Returns the number of seconds until the competition ends, `-1` when no end date is
 configured, or `0` once the end time has passed.
 
 #### `/competition/problem/list`
-Requires a logged-in session and a competition that has already started. Returns only the
-problem ids and titles:
+
+Requires a logged-in session and a competition that has already started. Returns the
+problem ids and titles plus the distinct languages permitted by at least one problem.
+Each language contains its stable id, display name, and source-file extension:
 
 ```json
-[
-  { "id": 1, "title": "Sum" },
-  { "id": 2, "title": "Shortest Path" }
-]
+{
+  "problems": [
+    { "id": 1, "title": "Sum" },
+    { "id": 2, "title": "Shortest Path" }
+  ],
+  "allowedLanguages": [
+    { "id": "java", "displayName": "Java", "fileExtension": ".java" },
+    { "id": "python", "displayName": "Python 3", "fileExtension": ".py" }
+  ]
+}
 ```
 
-PDF bytes are not sent over the WebSocket. Download them on demand from
+If the competition has not started yet, both arrays are empty. PDF bytes are not sent over
+the WebSocket. Download them on demand from
 `GET /competition/problems/{id}/pdf` (`application/pdf`). That endpoint also requires a
 started competition and only serves problems that belong to it. Clients should cache the
 downloaded PDFs and fetch each one only when the student opens it.
@@ -242,6 +263,7 @@ make communication-test
 ```
 
 This runs `infra/communication-test.sh` which:
+
 1. Connects to the WebSocket endpoint
 2. Sends ping, waits for pong
 3. Tests broadcast by calling `/develop/ping-clients`
@@ -417,7 +439,7 @@ events do not include a cumulative execution-time field.
 The core fields are always present. `roles` is the enabled `SUBMIT_ROLES` set. Features
 may add their own fields (`debugEnabled` comes from the debug feature).
 
-### `/develop/ping`
+### Protocol -> `/develop/ping`
 
 The worker sends `ping` after connecting. The main server answers `pong`, records the
 worker address, and only then forwards executions to it.
@@ -425,7 +447,7 @@ worker address, and only then forwards executions to it.
 ## Error Codes
 
 | Code | Description |
-|------|-------------|
+| ------ | ------------- |
 | `UNKNOWN_ROUTE` | Route not registered |
 | `INVALID_PAYLOAD` | Payload validation failed |
 | `UNAUTHORIZED` | Authentication required |

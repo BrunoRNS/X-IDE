@@ -18,12 +18,12 @@ import java.util.Optional;
  */
 public enum Language {
 
-	JAVA("java", ".java", "Java", "java", 2, 120_000), KOTLIN("kotlin", ".kt", "Kotlin", "java", 4, 60_000),
-	GROOVY("groovy", ".groovy", "Groovy", "java", 3, 60_000),
-	JAVASCRIPT("javascript", ".js", "JavaScript", "node", 2, 60_000),
-	PYTHON("python3", ".py", "Python 3", "python3", 2, 60_000), C("c", ".c", "C", "gcc", 1, 60_000),
-	CPP("cpp", ".cpp", "C++", "g++", 1, 60_000), CSHARP("csharp", ".cs", "C#", "mcs", 2, 60_000),
-	GO("go", ".go", "Go", "go", 1, 60_000), RUST("rust", ".rs", "Rust", "rustc", 1, 60_000);
+	JAVA("java", ".java", "Java", "java", 120_000), KOTLIN("kotlin", ".kt", "Kotlin", "java", 60_000),
+	GROOVY("groovy", ".groovy", "Groovy", "java", 60_000),
+	JAVASCRIPT("javascript", ".js", "JavaScript", "node", 60_000),
+	PYTHON("python3", ".py", "Python 3", "python3", 60_000), C("c", ".c", "C", "gcc", 60_000),
+	CPP("cpp", ".cpp", "C++", "g++", 60_000), CSHARP("csharp", ".cs", "C#", "mcs", 60_000),
+	GO("go", ".go", "Go", "go", 60_000), RUST("rust", ".rs", "Rust", "rustc", 60_000);
 
 	private final String id;
 
@@ -33,17 +33,13 @@ public enum Language {
 
 	private final String toolchain;
 
-	private final int executionTimeoutFactor;
-
 	private final long debugTimeoutMs;
 
-	Language(String id, String extension, String displayName, String toolchain, int executionTimeoutFactor,
-			long debugTimeoutMs) {
+	Language(String id, String extension, String displayName, String toolchain, long debugTimeoutMs) {
 		this.id = id;
 		this.extension = extension;
 		this.displayName = displayName;
 		this.toolchain = toolchain;
-		this.executionTimeoutFactor = executionTimeoutFactor;
 		this.debugTimeoutMs = debugTimeoutMs;
 	}
 
@@ -87,9 +83,7 @@ public enum Language {
 	 * @return the language-specific default timeout
 	 */
 	public long defaultExecutionTimeoutMs(long baseTimeoutMs) {
-		long positiveBase = Math.max(1, baseTimeoutMs);
-		return positiveBase > Long.MAX_VALUE / executionTimeoutFactor ? Long.MAX_VALUE
-				: positiveBase * executionTimeoutFactor;
+		return LanguageTimeouts.defaultExecutionTimeoutMs(id, extension, baseTimeoutMs);
 	}
 
 	/**

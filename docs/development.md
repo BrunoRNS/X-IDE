@@ -27,7 +27,7 @@ graph LR
 ```
 
 | Directory | Responsibility | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | `common/` | Shared `SocketMessage` protocol, codec, WebSocket annotations, router, and scanner | Nothing internal |
 | `server/` | Javalin HTTP site, Tyrus WebSocket server, JDBC repositories, competition state | `common` |
 | `client/` | Swing desktop client, Tyrus client, TLS pinning, UI frames | `common` |
@@ -79,20 +79,20 @@ A minimal server controller looks like this:
 @WebSocketController
 public final class ExampleSocketController {
 
-	@WebSocketRoute("/develop/ping")
-	public String ping(SocketMessage request) {
-		return SocketMessage.PONG;
-	}
+    @WebSocketRoute("/develop/ping")
+    public String ping(SocketMessage request) {
+        return SocketMessage.PONG;
+    }
 
-	@WebSocketRoute("/example/echo", protectedRoute = true)
-	public String echo(@SocketParam("message") String message) {
-		return message;
-	}
+    @WebSocketRoute("/example/echo", protectedRoute = true)
+    public String echo(@SocketParam("message") String message) {
+        return message;
+    }
 
-	@WebSocketRoute("/example/dto")
-	public EchoRequest echoDto(@SocketBody EchoRequest request) {
-		return request;
-	}
+    @WebSocketRoute("/example/dto")
+    public EchoRequest echoDto(@SocketBody EchoRequest request) {
+        return request;
+    }
 }
 
 public record EchoRequest(String message) {
@@ -148,7 +148,7 @@ make test-server
 Useful commands (full list in [Command Reference](reference/commands.md) and [Makefile Commands](makefile.md)):
 
 | Command | Use it when |
-|---|---|
+| --- | --- |
 | `make format` | Rewriting Java sources and import order before committing |
 | `make lint` | Checking formatting/imports locally (same check as CI `validate`) |
 | `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh. Same stack as `run-server`, with resources bind-mounted and Thymeleaf cache off |
@@ -176,12 +176,12 @@ Every behavioral change needs a test in the matching module, under `src/test/jav
 
 ```java
 await().atMost(10, TimeUnit.SECONDS)
-	.pollInterval(200, TimeUnit.MILLISECONDS)
-	.ignoreExceptions()
-	.untilAsserted(() -> {
-		SocketMessage response = client.receive("/develop/ping", 1, TimeUnit.SECONDS);
-		assertEquals(SocketMessage.textResponse("/develop/ping", SocketMessage.PONG), response);
-	});
+    .pollInterval(200, TimeUnit.MILLISECONDS)
+    .ignoreExceptions()
+    .untilAsserted(() -> {
+        SocketMessage response = client.receive("/develop/ping", 1, TimeUnit.SECONDS);
+        assertEquals(SocketMessage.textResponse("/develop/ping", SocketMessage.PONG), response);
+    });
 ```
 
 - Reset mutable global state (`CompetitionState`, test controllers, static holders) before and after each test.
@@ -280,7 +280,7 @@ A PR is ready for review when the code is formatted, the tests pass locally and 
 ## Common pitfalls
 
 | Symptom | Likely cause |
-|---|---|
+| --- | --- |
 | CI fails at `validate` | Run `make format`; check tabs and import groups |
 | `IllegalStateException: duplicate route` | Two `@WebSocketRoute` methods share a path, or a route was registered twice |
 | `NoSuchMethodException` during scanning | A `@WebSocketController` lacks a public no-argument constructor |

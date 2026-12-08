@@ -33,7 +33,7 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 ## Build and package
 
 | Command | Description |
-|---|---|
+| --- | --- |
 | `make all` | Alias for `make build-all`. |
 | `make build-common` | Compiles the shared `common` module. |
 | `make build-client` | Compiles `client` and its required modules. |
@@ -48,7 +48,7 @@ allow port 8443 in the host/router firewall; do not forward it from the internet
 ## Tests
 
 | Command | Description |
-|---|---|
+| --- | --- |
 | `make test-common` | Runs the tests for `common`. |
 | `make test-client` | Runs the tests for `client` and its dependencies. |
 | `make test-server` | Runs the tests for `server` and its dependencies. |
@@ -96,7 +96,7 @@ Awaitility's version is managed in the root `pom.xml`; declare it with
 ## Server and communication
 
 | Command | Description |
-|---|---|
+| --- | --- |
 | `make configure` | Creates `.env` from `.env.example` if `.env` does not exist; it does not overwrite an existing file. |
 | `make run-server` | Normal run: configures the environment, builds the `full-server` image without cache (resources baked in) and starts the Compose stack in the foreground (Ctrl+C stops it). Template/static edits require a rebuild; use `make run-dev-server` for hot reload. The web UI is available at `https://<server-ip>:8443/`. |
 | `make run-dev-server` | Dev run: same MySQL/Nginx/ports stack, but adds `infra/compose.dev.yaml`, builds the image with cache and bind-mounts `server/src/main/resources` with `XIDE_DEV_RESOURCES` and the Thymeleaf cache disabled, so template and static-file edits appear on browser refresh. It also sets `XIDE_SEED_DEMO_DATA=true`. Java changes still require `make package-server` plus an image rebuild. |
@@ -123,7 +123,7 @@ Each run command has a dev counterpart. They use the same ports, protocol and
 credentials; only the build and reload behavior changes.
 
 | Normal | Dev counterpart | What changes |
-|---|---|---|
+| --- | --- | --- |
 | `make run-server` | `make run-dev-server` | Normal bakes `server/src/main/resources` into the image and rebuilds without cache; dev builds with cache and bind-mounts that directory, disabling the Thymeleaf cache so HTML/CSS edits show on refresh. Both start MySQL + Java server + Nginx; dev also seeds demo data. Java edits still need a rebuild. |
 | `make run-client` | `make run-dev-client` | Normal packages with tests and runs the JAR in kiosk mode (single-monitor rule enforced); dev packages with `-DskipTests` and passes `-Dxide.dev.mode=true`, relaxing kiosk restrictions. Both open the same connection window and send the same route/message. |
 
@@ -133,7 +133,7 @@ editing templates/static assets or working on a multi-monitor workstation.
 ## Other commands
 
 | Command | Description |
-|---|---|
+| --- | --- |
 | `make help` | Displays command help. |
 | `make exit` or `make quit` | Prints `bye`. |
 | `make version V=v1.2.3` | Sets the release version in `VERSION`, every `pom.xml`, and the client's `--version` output. Also accepts `make version v1.2.3` or `make version VERSION=1.2.3`. Without an argument it uses the highest local `vX.Y.Z` tag. `@since` tags are not changed. |
@@ -153,7 +153,7 @@ make run-model MODEL_NAME=qwen2.5-coder:3b
 ```
 
 | Variable | Usage | Default |
-|---|---|---|
+| --- | --- | --- |
 | `MVN_ARGS` | Additional arguments passed to Maven. | empty |
 | `COMPOSE_ARGS` | Additional arguments passed to Docker Compose by stack commands. | empty |
 | `CLIENT_ENDPOINT` | WebSocket endpoint used by communication tests. | `wss://localhost:8443/ws/socket` |

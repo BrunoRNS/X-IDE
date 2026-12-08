@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.xide.config.SubmitConfig;
 import org.xide.language.Language;
@@ -46,6 +48,8 @@ import io.simpleide.language.io.Output;
  * @author BrunoRNS
  */
 public final class DebugSandbox {
+
+	private static final Logger LOGGER = Logger.getLogger(DebugSandbox.class.getName());
 
 	/**
 	 * Upper bound for the adapter to initialize and launch the debuggee. An invalid
@@ -310,7 +314,7 @@ public final class DebugSandbox {
 			try {
 				opened.set(DebugAdapterStarter.start(language, source, breakpoints, stdinFile, listener));
 			}
-			catch (Throwable error) {
+			catch (DapManager.DapUnavailableException error) {
 				failure.set(error);
 			}
 			finally {
@@ -378,7 +382,7 @@ public final class DebugSandbox {
 			LanguageServers.disconnect(source);
 		}
 		catch (RuntimeException ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to disconnect language server: {0}", ignored.getMessage());
 		}
 	}
 
@@ -394,7 +398,7 @@ public final class DebugSandbox {
 			closeable.close();
 		}
 		catch (Exception ignored) {
-			return;
+			LOGGER.log(Level.FINER, "Failed to close resource: {0}", ignored.getMessage());
 		}
 	}
 

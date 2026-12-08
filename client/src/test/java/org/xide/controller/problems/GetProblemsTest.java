@@ -25,8 +25,8 @@ class GetProblemsTest {
 	@AfterEach
 	@SuppressWarnings("unused")
 	void resetState() {
-		CompetitionService.setCompetitionTime(-1);
-		ProblemService.setProblems(List.of());
+		CompetitionService.clear();
+		ProblemService.clear();
 	}
 
 	@Test
@@ -40,7 +40,7 @@ class GetProblemsTest {
 	}
 
 	@Test
-	void bindsProblemArrayAndUpdatesProblemService() {
+	void bindsProblemListAndUpdatesProblems() {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new GetProblems());
 
@@ -49,6 +49,20 @@ class GetProblemsTest {
 
 		assertEquals(List.of(new ProblemDTO(1L, "Sum"), new ProblemDTO(2L, "Shortest Path")),
 				ProblemService.getProblems());
+	}
+
+	@Test
+	void clearsCompetitionStateThroughItsOwningServices() {
+		CompetitionService.setCompetitionTime(90);
+		CompetitionService.setCompetitionEndTime(180);
+		ProblemService.setProblems(List.of(new ProblemDTO(1L, "Sum")));
+
+		CompetitionService.clear();
+		ProblemService.clear();
+
+		assertEquals(-1, CompetitionService.getCompetitionTime());
+		assertEquals(-1, CompetitionService.getCompetitionEndTime());
+		assertEquals(List.of(), ProblemService.getProblems());
 	}
 
 }
