@@ -158,7 +158,15 @@ Verify the new fingerprint either way. Do not remove the database volumes.
 
 The MySQL service is private to the Compose network. Ollama is published only on localhost.
 
-On first connection, TOFU stores the server certificate pin in `~/.xide/trusted-certificates.properties`. For non-interactive clients, configure `XIDE_TLS_FINGERPRINT` with the fingerprint obtained from the server through a trusted channel.
+On first connection, TOFU stores the server certificate pin in `~/.xide/trusted-certificates.properties`. For non-interactive clients, configure `XIDE_TLS_FINGERPRINT` with the fingerprint obtained from the server through a trusted channel. The variable does not override an existing pin; it only applies when the endpoint has no stored pin yet.
+
+## TLS Certificate Pin Mismatch
+
+`make run-client` and `make run-dev-client` report `Could not connect to the server: SSL handshake has failed` when the certificate on a pinned `host:port` changes. The full cause is usually `The pinned certificate for <host>:<port> changed`. The client pins the first certificate it sees per endpoint and refuses a different one.
+
+Repeated `make run-server` / `make run-dev-server` runs keep working while the certificate stays in the persistent `tls_certs` volume. The mismatch appears when that certificate is regenerated: the auto-detected LAN IP changed, the `tls_certs` volume was removed or recreated, or another Compose project published the same port with a different certificate.
+
+To recover, verify the new fingerprint printed by the server (or with `openssl s_client -connect <host>:8443`), remove only the affected `host:port` entry from `~/.xide/trusted-certificates.properties`, and reconnect so the client pins the new certificate. The Ogro runner isolates its pins automatically and is not affected.
 
 ## Security Notice
 

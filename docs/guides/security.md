@@ -87,6 +87,19 @@ export XIDE_TLS_FINGERPRINT="a1:b2:c3:d4:e5:f6:..."
 java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ```
 
+`XIDE_TLS_FINGERPRINT` does not override an existing pin; it only applies when the
+endpoint has no stored pin yet.
+
+#### Regenerated certificates
+
+If the server certificate changes, clients that already pinned the old certificate
+refuse the connection with `SSL handshake has failed`. This is expected TOFU behavior,
+not a server failure. Verify the new fingerprint printed by the server at startup, then
+remove the affected `host:port` entry from
+`~/.xide/trusted-certificates.properties` (or delete the file) and reconnect to store
+the new pin. See [TLS certificate pin
+mismatch](../makefile.md#tls-certificate-pin-mismatch) for the recovery steps.
+
 ## Submit Worker Isolation
 
 Untrusted code never runs inside the main server container. The `submit` container:
