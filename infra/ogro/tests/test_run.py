@@ -1,6 +1,7 @@
 import unittest
+from pathlib import Path
 
-from infra.ogro.run import compose_environment, seed_sql, settings
+from infra.ogro.run import client_command, compose_environment, seed_sql, settings
 
 
 class OgroSettingsTests(unittest.TestCase):
@@ -25,6 +26,16 @@ class OgroSettingsTests(unittest.TestCase):
         ):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 settings(values)
+
+
+class OgroClientLaunchTests(unittest.TestCase):
+    def test_client_uses_a_disposable_home_for_certificate_pins(self):
+        home = Path("/tmp/xide-ogro/client-home")
+
+        command = client_command("java", home, 32768)
+
+        self.assertIn(f"-Duser.home={home}", command)
+        self.assertIn("wss://localhost:32768/ws/socket", command)
 
 
 class OgroProvisioningTests(unittest.TestCase):

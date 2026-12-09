@@ -205,6 +205,13 @@ def wait_for_ai(compose: list[str], env: Mapping[str, str], model: str, timeout:
     return False
 
 
+def client_command(java: str, home: Path, port: int) -> list[str]:
+    return [
+        java, "-Dxide.dev.mode=true", f"-Duser.home={home}", "-jar", str(CLIENT_JAR),
+        "--endpoint", f"wss://localhost:{port}/ws/socket", "/develop/ping", "--message", "ping",
+    ]
+
+
 def watch_login(compose: list[str], env: Mapping[str, str]) -> tuple[subprocess.Popen[str], threading.Event]:
     process = subprocess.Popen(
         compose + ["logs", "--follow", "--no-color", "--since=0s", "server"],
@@ -434,11 +441,13 @@ def run() -> int:
             print(f"Ogro test at https://localhost:{port}/")
             print(f"Login: {account[1]} / {account[2]}")
             print("The exam starts after login. Close the client to remove its database and containers.")
+            # Each run generates a new certificate for a random localhost port. Keep the
+            # client's TOFU pins in this disposable directory so a pin saved by an earlier
+            # run for a reused port cannot reject the new certificate.
+            client_home = Path(directory) / "client-home"
+            client_home.mkdir(parents=True, exist_ok=True)
             client = subprocess.Popen(
-                [
-                    shutil.which("java") or "java", "-Dxide.dev.mode=true", "-jar", str(CLIENT_JAR),
-                    "--endpoint", f"wss://localhost:{port}/ws/socket", "/develop/ping", "--message", "ping",
-                ],
+                client_command(shutil.which("java") or "java", client_home, port),
                 cwd=ROOT,
                 env={key: value for key, value in os.environ.items()
                      if not key.startswith(("OGRO_", "XIDE_OGRO_"))},
