@@ -218,11 +218,14 @@ Runtime:
                                       changes still require package-server and
                                       an image rebuild/restart.
   run-ogro-test                       Run Ogro in a dedicated Docker project
-                                      with a private database and submit worker.
+                                      with a private database, submit worker and
+                                      isolated Ollama AI review. Reuses a dedicated
+                                      Ogro-only model cache after the first run.
   run-ogro-ai-test                    Manual AI review check of the real /submit
-                                      stage in a disposable project. Starts Ollama
-                                      and verifies O(1) is accepted while O(n) and
-                                      O(n^2) are rejected. Not part of CI/test-all.
+                                      stage in a disposable project. Shares the
+                                      isolated Ogro model cache and verifies O(1)
+                                      is accepted while O(n) and O(n^2) are
+                                      rejected. Not part of CI/test-all.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.

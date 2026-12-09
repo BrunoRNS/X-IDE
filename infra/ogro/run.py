@@ -31,8 +31,9 @@ LANGUAGE_FACTORS = {
     "rust": 1, "go": 1, "groovy": 3, "javascript": 2,
 }
 LANGUAGE_ALIASES = {"c++": "cpp", "js": "javascript", "golang": "go"}
-AI_MODEL = os.environ.get("OGRO_AI_MODEL", os.environ.get("MODEL_NAME", "qwen2.5-coder:3b")).strip() \
-    or "qwen2.5-coder:3b"
+AI_MODEL = os.environ.get("OGRO_AI_MODEL", "qwen2.5-coder:3b").strip() or "qwen2.5-coder:3b"
+# Dedicated model cache, isolated from the default stack's Ollama volume.
+AI_VOLUME = os.environ.get("OGRO_AI_VOLUME", "xide-ogro-ai-models").strip() or "xide-ogro-ai-models"
 AI_CASES = (
     ("O(1)", "n = int(input())\nprint(n * (n + 1) // 2)\n", True),
     ("O(n)", "n = int(input())\ntotal = 0\nfor value in range(1, n + 1):\n    total += value\nprint(total)\n", False),
@@ -141,7 +142,13 @@ def compose_environment(run_id: str) -> dict[str, str]:
         "OGRO_WORKER_IMAGE": f"xide-ogro-worker:{run_id}",
         "OGRO_AI_IMAGE": f"xide-ogro-ai:{run_id}",
         "OGRO_AI_MODEL": AI_MODEL,
+        "OGRO_AI_VOLUME": AI_VOLUME,
     }
+
+
+def ensure_ai_volume() -> None:
+    """Creates the shared, Ogro-only model cache without touching the default stack."""
+    subprocess.run(["docker", "volume", "create", AI_VOLUME], check=True, capture_output=True)
 
 
 def server_port(compose: list[str], env: Mapping[str, str]) -> int:
@@ -345,6 +352,7 @@ def run_ai_review() -> int:
         env_file.chmod(0o600)
         compose = compose_command(env_file, project)
         try:
+            ensure_ai_volume()
             subprocess.run(
                 compose + ["up", "--build", "--detach", "--wait", "--wait-timeout", "3600",
                            "mysql", "server", "submit", "server-ai"],
@@ -415,13 +423,18 @@ def run() -> int:
         env_file.chmod(0o600)
         compose = compose_command(env_file, project)
         try:
+            ensure_ai_volume()
             subprocess.run(
                 compose + ["up", "--build", "--detach", "--wait", "--wait-timeout", "1800",
-                           "mysql", "server", "submit"],
+                           "mysql", "server", "submit", "server-ai"],
                 cwd=ROOT, env=env, check=True,
             )
             if not wait_for_worker(compose, env):
                 raise RuntimeError("The isolated submit worker did not authenticate.")
+            print(f"Waiting for the isolated AI model {values['OGRO_AI_MODEL']} "
+                  f"(cache volume {values['OGRO_AI_VOLUME']}).")
+            if not wait_for_ai(compose, env, values["OGRO_AI_MODEL"]):
+                raise RuntimeError(f"The isolated AI model {values['OGRO_AI_MODEL']} did not become ready.")
             port = server_port(compose, env)
             if not wait_for_server(port):
                 raise RuntimeError("The isolated Ogro server did not become ready.")
@@ -479,7 +492,8 @@ def run() -> int:
                     log_process.kill()
                     log_process.wait()
             if not stop_stack(
-                compose, env, (values["OGRO_SERVER_IMAGE"], values["OGRO_WORKER_IMAGE"]),
+                compose, env,
+                (values["OGRO_SERVER_IMAGE"], values["OGRO_WORKER_IMAGE"], values["OGRO_AI_IMAGE"]),
             ):
                 result_code = 1
     return result_code

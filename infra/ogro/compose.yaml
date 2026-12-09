@@ -141,6 +141,8 @@ services:
 volumes:
   mysql_data:
   ai_data:
+    external: true
+    name: ${OGRO_AI_VOLUME:-xide-ogro-ai-models}
   tls_certs:
   submit_workspace:
 
