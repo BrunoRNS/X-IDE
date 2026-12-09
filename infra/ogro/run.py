@@ -255,13 +255,13 @@ def stop_stack(compose: list[str], env: Mapping[str, str], images: tuple[str, ..
 
 
 async def ws_request(ws: object, route: str, payload: dict, timeout: float) -> dict:
-    await ws.send(json.dumps({"route": route, "payload": payload}))
+    await ws.send(json.dumps({"route": route, "payload": payload})) # pyright: ignore[reportAttributeAccessIssue]
     deadline = time.monotonic() + timeout
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise RuntimeError(f"Timed out waiting for {route}.")
-        message = json.loads(await asyncio.wait_for(ws.recv(), timeout=remaining))
+        message = json.loads(await asyncio.wait_for(ws.recv(), timeout=remaining)) # pyright: ignore[reportAttributeAccessIssue]
         current = message.get("route")
         if current == "/error":
             raise RuntimeError(f"{route} rejected: {message.get('payload')}")
@@ -274,7 +274,7 @@ async def check_ai_reviews(port: int, email: str, password: str, problem_id: int
 
     url = f"wss://localhost:{port}/ws/socket"
     context = ssl._create_unverified_context()
-    async with websockets.connect(url, ssl=context, max_size=4 * 1024 * 1024, ping_interval=None) as ws:
+    async with websockets.connect(url, ssl=context, max_size=4 * 1024 * 1024, ping_interval=None) as ws: # pyright: ignore[reportAttributeAccessIssue]
         login = await ws_request(ws, "/auth/login", {"email": email, "password": password}, 60)
         if login.get("status") != "sucess":
             raise RuntimeError(f"login failed: {login}")
