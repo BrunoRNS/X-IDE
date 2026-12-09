@@ -50,6 +50,28 @@ public final class SubmitExecutionAction implements ExecutionAction {
 		boolean passed = result.path("passed").asBoolean(false);
 		ioPanel.appendLine(passed ? OutputType.OUTPUT : OutputType.ERROR,
 				passed ? "All subtasks passed." : "One or more subtasks failed.");
+		renderCodeReview(result, ioPanel, passed);
+	}
+
+	/**
+	 * Prints the optional AI review as another judged stage, after the subtasks. The
+	 * server only runs it when every subtask passed; it never changes the judge result.
+	 */
+	private static void renderCodeReview(JsonNode result, IOPanel ioPanel, boolean passed) {
+		if (!passed) {
+			ioPanel.appendLine(OutputType.DEBUG, "AI review: not run (subtasks failed)");
+			return;
+		}
+		if (result.path("codeReviewPassed").isBoolean()) {
+			boolean approved = result.path("codeReviewPassed").booleanValue();
+			ioPanel.appendLine(approved ? OutputType.OUTPUT : OutputType.ERROR,
+					"AI review: " + (approved ? "passed" : "failed"));
+			return;
+		}
+		if (result.hasNonNull("codeReviewError")) {
+			ioPanel.appendLine(OutputType.DEBUG,
+					"AI review: unavailable (" + result.path("codeReviewError").asText() + ")");
+		}
 	}
 
 }

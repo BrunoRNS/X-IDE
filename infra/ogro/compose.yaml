@@ -41,6 +41,8 @@ services:
       SUBMIT_ALLOW_UNTOKENED_WORKER: "false"
       SUBMIT_DEFAULT_TIMEOUT_MS: ${SUBMIT_DEFAULT_TIMEOUT_MS:-5000}
       SUBMIT_MAX_TIMEOUT_MS: ${SUBMIT_MAX_TIMEOUT_MS:-60000}
+      IA_HOST: http://server-ai:11434
+      IA_MODEL: ${OGRO_AI_MODEL:-qwen2.5-coder:3b}
     depends_on:
       mysql:
         condition: service_healthy
@@ -114,8 +116,31 @@ services:
     networks:
       - ogro-network
 
+  server-ai:
+    image: ${OGRO_AI_IMAGE:?}
+    build:
+      context: ../..
+      dockerfile: infra/Dockerfile.ai
+    restart: "no"
+    environment:
+      OLLAMA_MODEL: ${OGRO_AI_MODEL:-qwen2.5-coder:3b}
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+    volumes:
+      - ai_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - ogro-network
+
 volumes:
   mysql_data:
+  ai_data:
   tls_certs:
   submit_workspace:
 
