@@ -29,7 +29,7 @@ public enum Lang {
 
 		String normalized = value.trim().toLowerCase(Locale.ROOT);
 		return switch (normalized) {
-			case "python" -> PYTHON;
+			case "python", "python3" -> PYTHON;
 			case "kotlin" -> KOTLIN;
 			case "java" -> JAVA;
 			case "c++", "cpp" -> CPP;

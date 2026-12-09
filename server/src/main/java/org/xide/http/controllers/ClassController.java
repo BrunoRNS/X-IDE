@@ -6,7 +6,6 @@ import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
-import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
@@ -109,8 +108,8 @@ public class ClassController {
 	public static void list(Context ctx) {
 		List<Map<String, Object>> rooms = SERVERS.values()
 			.stream()
-			.sorted(Comparator.comparingLong(HostedClass::id))
-			.map(HostedClass::toJson)
+			.sorted((first, second) -> Long.compare(first.id(), second.id()))
+			.map(room -> room.toJson())
 			.toList();
 		ctx.json(rooms);
 	}

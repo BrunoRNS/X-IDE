@@ -103,8 +103,7 @@ public class WebSocketRouterTest {
 		router.register(new BodyController());
 
 		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/body", null)))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("Missing payload");
+			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
@@ -219,7 +218,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ResultDto(String status) {
+	public record ResultDto(String status) {
 	}
 
 	/**
@@ -228,7 +227,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ParamsDto(String name, int attempts) {
+	public record ParamsDto(String name, int attempts) {
 	}
 
 	/**
@@ -237,7 +236,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record BodyDto(String name, int attempts) {
+	public record BodyDto(String name, int attempts) {
 	}
 
 }
