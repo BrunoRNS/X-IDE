@@ -3,8 +3,8 @@ package org.xide.sockets.utils;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -62,7 +62,8 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new DevelopSocketController());
 
-		assertThrows(IllegalStateException.class, () -> router.register(new DevelopSocketController()));
+		assertThatThrownBy(() -> router.register(new DevelopSocketController()))
+			.isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -81,8 +82,8 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new ParamsController());
 
-		assertThrows(IllegalArgumentException.class,
-				() -> router.dispatch(new SocketMessage("/params", SocketMessageCodec.toJsonNode(Map.of()))));
+		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/params", SocketMessageCodec.toJsonNode(Map.of()))))
+			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
@@ -101,14 +102,16 @@ public class WebSocketRouterTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(new BodyController());
 
-		assertThrows(IllegalArgumentException.class, () -> router.dispatch(new SocketMessage("/body", null)));
+		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/body", null)))
+			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
 	void rejectsRoutesWithUnresolvableParameters() {
 		WebSocketRouter router = new WebSocketRouter();
 
-		assertThrows(IllegalArgumentException.class, () -> router.register(new UnresolvableController()));
+		assertThatThrownBy(() -> router.register(new UnresolvableController()))
+			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test

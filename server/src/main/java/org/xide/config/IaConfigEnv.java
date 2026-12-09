@@ -14,13 +14,13 @@ public class IaConfigEnv {
 
 	private static String IA_MODEL = "llama3.1";
 
-	private static String tegCode = "student_code";
+	private final static String TAG_CODE = "student_code";
 
-	private static String tegExample = "example";
+	private final static String TAG_EXAMPLE = "example";
 
-	private static String tegLang = "language";
+	private final static String TAG_LANG = "language";
 
-	private static String tegRestriction = "restriction";
+	private final static String TAG_RESTRICTION = "restriction";
 
 	static {
 		String host = EnvRead.get("IA_HOST");
@@ -39,20 +39,20 @@ public class IaConfigEnv {
 		return IA_MODEL;
 	}
 
-	public static String getTegCode() {
-		return tegCode;
+	public static String getTAG_CODE() {
+		return TAG_CODE;
 	}
 
-	public static String getTegExample() {
-		return tegExample;
+	public static String getTAG_EXAMPLE() {
+		return TAG_EXAMPLE;
 	}
 
-	public static String getTegLang() {
-		return tegLang;
+	public static String getTAG_LANG() {
+		return TAG_LANG;
 	}
 
-	public static String getTegRestriction() {
-		return tegRestriction;
+	public static String getTAG_RESTRICTION() {
+		return TAG_RESTRICTION;
 	}
 
 }

@@ -26,8 +26,8 @@ public final class CodeValidationPromptBuilder {
 
 	public static String systemPrompt() {
 		return SoutUtil.loadFromResources("ia/promat/base.txt")
-			.formatted(IaConfigEnv.getTegCode(), IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegRestriction(),
-					IaConfigEnv.getTegExample());
+			.formatted(IaConfigEnv.getTAG_CODE(), IaConfigEnv.getTAG_RESTRICTION(), IaConfigEnv.getTAG_RESTRICTION(),
+					IaConfigEnv.getTAG_EXAMPLE());
 	}
 
 	public static String userPrompt(String code, String language, String restriction, List<Example> examples,
@@ -39,9 +39,9 @@ public final class CodeValidationPromptBuilder {
 		String safeBigO = (bigo == null || bigo.isBlank()) ? "not specified" : bigo;
 
 		return SoutUtil.loadFromResources("ia/promat/user.txt")
-			.formatted(safeLanguage, examplesString, IaConfigEnv.getTegRestriction(), safeRestriction,
-					IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegRestriction(), safeBigO,
-					IaConfigEnv.getTegRestriction(), IaConfigEnv.getTegCode(), safeCode, IaConfigEnv.getTegCode());
+			.formatted(safeLanguage, examplesString, IaConfigEnv.getTAG_RESTRICTION(), safeRestriction,
+					IaConfigEnv.getTAG_RESTRICTION(), IaConfigEnv.getTAG_RESTRICTION(), safeBigO,
+					IaConfigEnv.getTAG_RESTRICTION(), IaConfigEnv.getTAG_CODE(), safeCode, IaConfigEnv.getTAG_CODE());
 	}
 
 	public static String restrictionForLanguage(String restriction, String language) {
@@ -70,9 +70,9 @@ public final class CodeValidationPromptBuilder {
 		if (code == null) {
 			return "";
 		}
-		return code.replaceAll("(?i)</?" + IaConfigEnv.getTegCode() + "\\s*>", "[BLOCKED_TAG]")
-			.replaceAll("(?i)</?" + IaConfigEnv.getTegExample() + "\\s*>", "[BLOCKED_TAG]")
-			.replaceAll("(?i)</?" + IaConfigEnv.getTegRestriction() + "\\s*>", "[BLOCKED_TAG]");
+		return code.replaceAll("(?i)</?" + IaConfigEnv.getTAG_CODE() + "\\s*>", "[BLOCKED_TAG]")
+			.replaceAll("(?i)</?" + IaConfigEnv.getTAG_EXAMPLE() + "\\s*>", "[BLOCKED_TAG]")
+			.replaceAll("(?i)</?" + IaConfigEnv.getTAG_RESTRICTION() + "\\s*>", "[BLOCKED_TAG]");
 	}
 
 	private static String generateStringByExamples(List<Example> examples) {
@@ -81,16 +81,16 @@ public final class CodeValidationPromptBuilder {
 		}
 		StringBuilder sb = new StringBuilder();
 		for (Example example : examples) {
-			sb.append("<").append(IaConfigEnv.getTegExample()).append(">\n");
+			sb.append("<").append(IaConfigEnv.getTAG_EXAMPLE()).append(">\n");
 			sb.append("<")
-				.append(IaConfigEnv.getTegLang())
+				.append(IaConfigEnv.getTAG_LANG())
 				.append(">")
 				.append(example.getLang())
 				.append("</")
-				.append(IaConfigEnv.getTegLang())
+				.append(IaConfigEnv.getTAG_LANG())
 				.append(">\n");
 			sb.append(example.getCode()).append("\n");
-			sb.append("</").append(IaConfigEnv.getTegExample()).append(">\n");
+			sb.append("</").append(IaConfigEnv.getTAG_EXAMPLE()).append(">\n");
 		}
 		return sb.toString();
 	}
