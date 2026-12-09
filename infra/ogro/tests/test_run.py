@@ -1,6 +1,7 @@
 import unittest
+from pathlib import Path
 
-from infra.ogro.run import compose_environment, seed_sql, settings
+from infra.ogro.run import AI_VOLUME, client_command, compose_environment, seed_sql, settings
 
 
 class OgroSettingsTests(unittest.TestCase):
@@ -27,6 +28,16 @@ class OgroSettingsTests(unittest.TestCase):
                 settings(values)
 
 
+class OgroClientLaunchTests(unittest.TestCase):
+    def test_client_uses_a_disposable_home_for_certificate_pins(self):
+        home = Path("/tmp/xide-ogro/client-home")
+
+        command = client_command("java", home, 32768)
+
+        self.assertIn(f"-Duser.home={home}", command)
+        self.assertIn("wss://localhost:32768/ws/socket", command)
+
+
 class OgroProvisioningTests(unittest.TestCase):
     def test_database_seed_contains_only_the_isolated_fixture(self):
         account = settings({
@@ -50,6 +61,12 @@ class OgroProvisioningTests(unittest.TestCase):
 
         self.assertNotEqual(first["OGRO_DB_NAME"], second["OGRO_DB_NAME"])
         self.assertNotEqual(first["OGRO_SERVER_IMAGE"], second["OGRO_SERVER_IMAGE"])
+
+    def test_ai_model_cache_is_isolated_from_the_default_stack(self):
+        values = compose_environment("first1234567")
+
+        self.assertEqual(AI_VOLUME, values["OGRO_AI_VOLUME"])
+        self.assertTrue(AI_VOLUME.startswith("xide-ogro-"))
 
 
 if __name__ == "__main__":

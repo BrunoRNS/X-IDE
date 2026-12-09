@@ -30,7 +30,7 @@ graph LR
 | --- | --- | --- |
 | `common/` | Shared `SocketMessage` protocol, codec, WebSocket annotations, router, and scanner | Nothing internal |
 | `server/` | Javalin HTTP site, Tyrus WebSocket server, JDBC repositories, competition state | `common` |
-| `client/` | Swing desktop client, Tyrus client, TLS pinning, UI frames | `common` |
+| `client/` | Swing desktop client, exam editor, Tyrus client, TLS pinning, UI frames | `common` |
 | `infra/` | Docker, Compose, Nginx, release templates | — |
 | `scripts/` | Import formatter and release helpers | — |
 | `docs/` | Documentation | — |
@@ -39,7 +39,7 @@ Rules to preserve:
 
 - Shared protocol types and routing annotations belong in `common`. Never duplicate `SocketMessage` or hand-roll a competing JSON frame format in `server` or `client`.
 - `common` must not import from `server` or `client`. Tests in `common` mirror production endpoints locally instead of depending on those modules.
-- New server-side behavior goes under `server/src/main/java/org/xide/` in the matching package (`http`, `models`, `repository`, `sockets`, `states`, `utils`); new client behavior goes under `client/src/main/java/org/xide/` (`actions`, `client`, `config`, `controller`, `frame`, `ui`).
+- New server-side behavior goes under `server/src/main/java/org/xide/` in the matching package (`http`, `models`, `repository`, `sockets`, `states`, `utils`); new client behavior goes under `client/src/main/java/org/xide/` (`actions`, `client`, `config`, `controller`, `editor`, `frame`, `problem`, `ui`, `utils`).
 - Keep SQL in `server/src/main/resources/sql/` and load it with `SqlUtil.readSqlToString(...)` rather than embedding large queries in Java.
 
 For the deployment-level view, see [Architecture Overview](architecture/overview.md).
@@ -117,6 +117,9 @@ Live state is held in dedicated classes such as `ClientSessions` (sessions, logi
 
 - `WebSocketClient` is a singleton; obtain it with `getInstance()` or `getInstance(uri)`.
 - UI actions live in `actions/` (for example `Login`), route handlers in `controller/`, windows in `frame/`, and reusable components in `ui/`.
+- The exam editor lives in `editor/`. `XEditor` is the composition root; `editor/service/` holds immutable source snapshots and request payload builders, and `editor/ui/` is split into `actions`, `execution`, `execution/actions`, `debug`, `debug/remote` and `debug/view`.
+- Editor execution and debug controllers depend on the `EditorTransport` seam. `WebSocketEditorTransport` is the production adapter; tests can replace it without opening a socket. Keep protocol work off the EDT and return to Swing with `SwingUtilities.invokeLater`.
+- The console intentionally uses whole-program input. `EditorConsole` binds Enter to a line break, and Test and Debug read the complete text when the request starts. Do not restore SIMPLE-IDE's line-by-line input submission.
 - Window lifecycle is managed by static holders in `frame/holders/`. Use `FrameHolderSupport.runOnEventDispatchThread(...)` when touching Swing components from a socket thread; run slow work off the EDT and return to the UI with `SwingUtilities.invokeLater`.
 - TLS uses Trust On First Use (TOFU) pinning in `client/tls/ServerCertificateTrustManager`. Keep the pin check intact; `XIDE_TLS_FINGERPRINT` exists only for non-interactive deployments.
 
@@ -195,7 +198,7 @@ CI runs `./mvnw -B -ntp validate` and `./mvnw -B -ntp -pl <module> -am test` for
 - All text files use LF line endings, enforced by `.gitattributes` and `scripts/line_endings.py`. `make format` normalizes them; `make lint` fails on any CR byte in a text file. Binary assets are skipped.
 - Spring Java Format `0.0.48` with tabs (see `.springjavaformatconfig`). Run `make format`, then `make lint` before pushing.
 - Import groups are enforced by `scripts/JavaImportFormatter.java`: `java.*`, `javax.*`, static imports, everything else, then `io.simpleide.*`, with a blank line between groups.
-- Add or update `package-info.java` for new packages, and document public classes with a short Javadoc summary plus `@since` and `@author` tags, following nearby files.
+- Add or update `package-info.java` for new packages, keep each package to at most five classes plus `package-info.java` (prefer two or three), and document public classes with a short Javadoc summary plus `@since` and `@author` tags, following nearby files.
 - Update the relevant page in `docs/` when behavior, routes, configuration, or commands change. Add a link from [Documentation Index](index.md) for new guides.
 - Keep commits and PRs focused; unrelated formatting churn makes review harder.
 

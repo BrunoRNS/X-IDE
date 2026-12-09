@@ -1,11 +1,9 @@
-package org.xide.editor.ui.execution;
+package org.xide.editor.ui;
 
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.xide.editor.service.EditorSource;
-import org.xide.editor.ui.execution.actions.SubmitExecutionAction;
-import org.xide.editor.ui.execution.actions.TestExecutionAction;
 
 import io.simpleide.ui.io.IOPanel;
 

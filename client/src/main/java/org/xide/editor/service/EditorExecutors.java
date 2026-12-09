@@ -1,4 +1,4 @@
-package org.xide.editor.service.transport;
+package org.xide.editor.service;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;

@@ -44,7 +44,7 @@ import language_cases as cases
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKER_JAR = ROOT / "submit/target/submit-all.jar"
-TIMEOUT_MESSAGE = "Tempo limite de execução atingido sem ponto de parada"
+TIMEOUT_MESSAGE = "Execution timed out before reaching a breakpoint"
 
 
 class Failure(Exception):
@@ -213,7 +213,7 @@ async def run_test_suite(server: FakeServer, timing: bool) -> None:
         print(f"ok   /test {language} O(n)={linear_time:.3f}s O(n^2)={quadratic_time:.3f}s")
 
 
-async def run_submit_suite(server: FakeServer) -> None:
+async def run_submit_suite(server: FakeServer, timing: bool) -> None:
     for language in cases.LANGUAGES:
         payload = cases.submit_payload(language, [
             {"cases": [
@@ -248,6 +248,8 @@ async def run_submit_suite(server: FakeServer) -> None:
         check("time" not in result, f"/submit {language} input/print time: {result}")
     print(f"ok   /submit input/print for {len(cases.LANGUAGES)} languages")
 
+    if not timing:
+        return
     for language in cases.LANGUAGES:
         linear_payload, linear_expected, _ = cases.timing_case(language, quadratic=False)
         quadratic_payload, quadratic_expected, _ = cases.timing_case(language, quadratic=True)
@@ -410,7 +412,7 @@ async def main() -> int:
         if "test" in roles:
             await run_test_suite(server, not args.skip_timing)
         if "submit" in roles:
-            await run_submit_suite(server)
+            await run_submit_suite(server, not args.skip_timing)
         if "debug" in roles:
             await run_debug_suite(server, args.timeout)
     except Exception as error:

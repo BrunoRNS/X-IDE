@@ -23,7 +23,7 @@ class DebugEventTest {
 	void timeoutExplainsThatNoBreakpointWasReached() {
 		DebugEvent event = DebugEvent.timeout("id");
 		assertEquals("timeout", event.state());
-		assertEquals("Tempo limite de execução atingido sem ponto de parada", event.message());
+		assertEquals("Execution timed out before reaching a breakpoint", event.message());
 	}
 
 }

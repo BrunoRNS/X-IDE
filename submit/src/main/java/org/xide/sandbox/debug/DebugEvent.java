@@ -77,8 +77,7 @@ public record DebugEvent(String requestId, String state, String output, boolean 
 	 * @return the event
 	 */
 	public static DebugEvent timeout(String requestId) {
-		return new DebugEvent(requestId, "timeout", null, true,
-				"Tempo limite de execução atingido sem ponto de parada");
+		return new DebugEvent(requestId, "timeout", null, true, "Execution timed out before reaching a breakpoint");
 	}
 
 	/**

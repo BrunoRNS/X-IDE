@@ -111,7 +111,7 @@ endif
 .PHONY: all build-client build-server build-server-image build-common build-integration build-all package-all package-server package-client package-server-bundles jpackage
 .PHONY: build-submit package-submit test-submit submit-verify run-submit run-worker worker-logs worker-status submit-logs submit-status verify-worker verify-test verify-debug verify-submit
 .PHONY: test-client test-server test-common test-integration test-all
-.PHONY: run-server run-dev-server run-ogro-test stop-server server-logs stack-status
+.PHONY: run-server run-dev-server run-ogro-test run-ogro-ai-test stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
 .PHONY: run-model ensure-network
 .PHONY: format lint imports-check imports-apply line-endings-check line-endings-apply
@@ -218,7 +218,14 @@ Runtime:
                                       changes still require package-server and
                                       an image rebuild/restart.
   run-ogro-test                       Run Ogro in a dedicated Docker project
-                                      with a private database and submit worker.
+                                      with a private database, submit worker and
+                                      isolated Ollama AI review. Reuses a dedicated
+                                      Ogro-only model cache after the first run.
+  run-ogro-ai-test                    Manual AI review check of the real /submit
+                                      stage in a disposable project. Shares the
+                                      isolated Ogro model cache and verifies O(1)
+                                      is accepted while O(n) and O(n^2) are
+                                      rejected. Not part of CI/test-all.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.
@@ -426,6 +433,12 @@ endif
 run-ogro-test: package-server package-submit
 	$(MVNW) $(MVN_ARGS) -B -ntp -pl client -am -DskipTests package
 	python3 infra/ogro/run.py
+
+# Manual, isolated check of the real /submit AI stage. It starts Ollama in a disposable
+# project and verifies that an O(1) solution is accepted while O(n) and O(n^2) are not.
+# It is intentionally not part of test-all or CI because it downloads and runs a model.
+run-ogro-ai-test: package-server package-submit
+	python3 infra/ogro/run.py --ai-review
 
 run-submit: configure package-submit ensure-network
 	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit

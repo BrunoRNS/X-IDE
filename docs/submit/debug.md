@@ -28,6 +28,24 @@ that student session receives the events and controls the session.
 The provided `input` is delivered once at session start and stdin is closed afterward
 (EOF). Terminal events contain no cumulative execution-time field.
 
+## Desktop client
+
+The editor tab uses the SIMPLE-IDE editor and its I/O panel. The input area is a free
+multiline block: Enter inserts a line break, the client never submits partial input, and
+the complete text is sent once when debugging starts. The Debug button sends the current
+file contents, that whole input, and one-based breakpoints to `/debug`. The client does
+not start a local DAP session: the submit worker launches the SIMPLE-IDE adapter, while
+the client reads `/debug/event` and displays output and state changes in the I/O panel.
+
+Continue, Pause, Step Over, Step Into, Step Out, and Stop in that panel send
+`/debug/control` requests using the `requestId` returned by `/debug`. The server binds the
+session to the authenticated student connection and forwards events only to that
+connection. Changing the selected file or closing the editor requests a remote stop.
+
+The desktop request lets the worker infer the language from `fileName`; it does not send
+`language` or `timeoutMs`, so the worker applies its configured language default and
+maximum. Debug input is sent once at session start and then stdin reaches EOF.
+
 ## `/debug` acknowledgement
 
 The worker acknowledges immediately, so the student can keep listening on the same
@@ -46,7 +64,7 @@ terminal event arrives.
 ```json
 { "requestId": "uuid", "state": "started", "terminal": false }
 { "requestId": "uuid", "state": "stopped", "message": "thread 1: breakpoint", "terminal": false }
-{ "requestId": "uuid", "state": "output", "output": "oi", "terminal": false }
+{ "requestId": "uuid", "state": "output", "output": "hello", "terminal": false }
 { "requestId": "uuid", "state": "continued", "terminal": false }
 { "requestId": "uuid", "state": "terminated", "terminal": true }
 ```
@@ -69,7 +87,7 @@ A timeout without reaching a breakpoint sends:
   "requestId": "uuid",
   "state": "timeout",
   "terminal": true,
-  "message": "Tempo limite de execução atingido sem ponto de parada"
+  "message": "Execution timed out before reaching a breakpoint"
 }
 ```
 

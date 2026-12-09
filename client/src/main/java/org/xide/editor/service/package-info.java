@@ -1,5 +1,6 @@
 /**
- * Responsibility: editor workspace, source snapshots and execution protocol helpers.
+ * Responsibility: editor workspace, source snapshots, execution protocol helpers,
+ * transport and remote debug clients.
  *
  * @author BrunoRNS
  * @version 1.1.0

@@ -1,4 +1,4 @@
-package org.xide.editor.ui.execution;
+package org.xide.editor.ui;
 
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -11,10 +11,9 @@ import javax.swing.SwingUtilities;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.xide.editor.service.EditorExecutors;
 import org.xide.editor.service.EditorSource;
-import org.xide.editor.service.transport.EditorExecutors;
-import org.xide.editor.service.transport.EditorTransport;
-import org.xide.editor.ui.EditorErrors;
+import org.xide.editor.service.EditorTransport;
 
 import io.simpleide.language.io.OutputType;
 import io.simpleide.ui.io.IOPanel;

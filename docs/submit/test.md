@@ -76,3 +76,9 @@ result = await request(ws, "/test", {
 assert result["output"] == "3\n"
 assert result["timeout"] is False
 ```
+
+## Desktop client
+
+The Test button sends the current file and the complete console input. The input area is a
+free multiline block: Enter inserts a line break, and the client never submits partial
+input while the program runs.
