@@ -1,7 +1,7 @@
 package org.xide.editor.ui;
 
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.databind.JsonNode;
