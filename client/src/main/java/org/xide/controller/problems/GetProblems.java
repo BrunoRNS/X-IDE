@@ -3,6 +3,7 @@ package org.xide.controller.problems;
 import java.util.List;
 
 import org.xide.problem.dto.ProblemDTO;
+import org.xide.problem.dto.SubmissionDTO;
 import org.xide.problem.service.CompetitionService;
 import org.xide.problem.service.ProblemService;
 import org.xide.sockets.annotations.SocketBody;
@@ -32,6 +33,11 @@ public class GetProblems {
 	@WebSocketRoute("/competition/problem/list")
 	public void listProblems(@SocketBody ProblemDTO[] problems) {
 		ProblemService.setProblems(List.of(problems));
+	}
+
+	@WebSocketRoute("/problem/submission/me")
+	public void getSubmissionByMe(@SocketBody SubmissionDTO[] submissions) {
+		ProblemService.setSubmissions(List.of(submissions));
 	}
 
 }
