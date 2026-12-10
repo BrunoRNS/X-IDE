@@ -1,8 +1,8 @@
 package org.xide.sockets.controllers.submit;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.xide.models.Problem;

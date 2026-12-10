@@ -6,8 +6,8 @@ import java.util.Objects;
 
 import org.xide.config.SubmitConfig;
 import org.xide.language.Language;
-import org.xide.language.submit.SubmitResult;
 import org.xide.language.submit.SubmissionVerdict;
+import org.xide.language.submit.SubmitResult;
 import org.xide.language.submit.Subtask;
 import org.xide.language.submit.SubtaskResult;
 import org.xide.language.submit.TestCase;
