@@ -1,5 +1,9 @@
 .env
 .git
-**/target
+**/target/*
+!server/target/server.jar
+!submit/target/submit-all.jar
+!submit/target/lib/
+!submit/target/lib/*.jar
 dist
 infra/ogro/ogro.pdf

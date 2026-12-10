@@ -211,7 +211,6 @@ public final class StartCompetition extends JPanel {
 
 		waitingForProblems = false;
 		problemsTimeout.stop();
-		timer.stop();
 
 		listProblems = new ListProblems();
 		add(listProblems, BorderLayout.CENTER);

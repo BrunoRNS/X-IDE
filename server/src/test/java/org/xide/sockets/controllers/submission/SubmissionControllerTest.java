@@ -60,10 +60,9 @@ class SubmissionControllerTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(controller);
 
-		IllegalStateException exception = assertThrows(IllegalStateException.class,
-				() -> {
-					router.dispatch(SocketMessage.text("/problem/submission/me", Map.of("idProblem", 34L)), session);
-				});
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+			router.dispatch(SocketMessage.text("/problem/submission/me", Map.of("idProblem", 34L)), session);
+		});
 		assertTrue(exception.getCause() instanceof IllegalArgumentException);
 	}
 
