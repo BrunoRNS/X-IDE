@@ -145,10 +145,9 @@ class SubmitWorkersTest {
 
 			SubmitWorkers.complete(SocketMessage.errorResponse("/submit", "worker exploded", requestId));
 
-			assertThatThrownBy(() -> response.get(5, TimeUnit.SECONDS))
-					.isInstanceOf(ExecutionException.class)
-					.cause()
-					.hasMessage("worker exploded");
+			assertThatThrownBy(() -> response.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+				.cause()
+				.hasMessage("worker exploded");
 		}
 		finally {
 			caller.shutdownNow();

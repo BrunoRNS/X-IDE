@@ -62,9 +62,7 @@ class SubmissionControllerTest {
 
 		assertThatThrownBy(() -> {
 			router.dispatch(SocketMessage.text("/problem/submission/me", Map.of("idProblem", 34L)), session);
-		}).isInstanceOf(IllegalStateException.class)
-				.cause()
-				.isInstanceOf(IllegalArgumentException.class);
+		}).isInstanceOf(IllegalStateException.class).cause().isInstanceOf(IllegalArgumentException.class);
 	}
 
 	private static Session fakeSession() {
