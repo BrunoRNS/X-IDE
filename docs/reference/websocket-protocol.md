@@ -364,12 +364,28 @@ Request:
 Response:
 
 ```json
-{ "subtasks": [true], "passed": true }
+{
+  "subtasks": [false],
+  "passed": false,
+  "verdict": "TIME_LIMIT_EXCEEDED",
+  "subtaskResults": [
+    {
+      "passed": false,
+      "verdict": "TIME_LIMIT_EXCEEDED",
+      "failedCase": 1,
+      "message": "Subtask exceeded its 1000 ms execution-time limit."
+    }
+  ]
+}
 ```
 
-A subtask passes only when every case exits with code `0` before its timeout and the
-normalized output matches `expectedOutput`. The subtask limits override the request
-limits, which override the worker configuration. Empty subtask lists and subtasks without
+A subtask has its own execution-time budget, applied by the worker after compilation and
+shared across that subtask's cases. Time spent on other subtasks, queueing, or network
+transit is not charged to it. A subtask passes only when every case exits with code `0`
+within the remaining budget and the normalized output matches `expectedOutput`. The
+subtask limits override the request limits, which override the worker configuration.
+`verdict` and each subtask result distinguish accepted, wrong answer, time limit,
+runtime, compilation, and output-limit failures. Empty subtask lists and subtasks without
 cases are rejected explicitly.
 
 ### `/debug`, `/debug/control` and `/debug/event`

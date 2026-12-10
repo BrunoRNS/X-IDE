@@ -9,7 +9,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * timeout and memory limit.
  *
  * <p>
- * A subtask passes only when every case passes. The subtask limits take priority over the
+ * Its timeout is one execution-time budget shared by its cases. The timer starts in the
+ * worker after compilation, so request transit and other subtasks do not consume it. A
+ * subtask passes only when every case passes. The subtask limits take priority over the
  * request limits, which take priority over the worker configuration.
  *
  * @param timeoutMs per-subtask timeout, or {@code null} to use the request default

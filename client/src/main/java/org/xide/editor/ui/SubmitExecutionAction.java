@@ -1,6 +1,7 @@
 package org.xide.editor.ui;
 
 import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -42,15 +43,39 @@ public final class SubmitExecutionAction implements ExecutionAction {
 	@Override
 	public void render(JsonNode result, IOPanel ioPanel) {
 		JsonNode subtasks = result.path("subtasks");
+		JsonNode subtaskResults = result.path("subtaskResults");
 		for (int index = 0; index < subtasks.size(); index++) {
 			boolean passed = subtasks.get(index).asBoolean(false);
-			ioPanel.appendLine(passed ? OutputType.OUTPUT : OutputType.ERROR,
-					"Subtask " + (index + 1) + ": " + (passed ? "passed" : "failed"));
+			JsonNode detail = subtaskResults.path(index);
+			String verdict = detail.path("verdict").asText(passed ? "ACCEPTED" : "WRONG_ANSWER");
+			String line = "Subtask " + (index + 1) + ": " + verdictLabel(verdict);
+			if (detail.path("failedCase").canConvertToInt()) {
+				line += " (case " + detail.path("failedCase").intValue() + ")";
+			}
+			ioPanel.appendLine(passed ? OutputType.OUTPUT : OutputType.ERROR, line);
+			String message = detail.path("message").asText();
+			if (!passed && !message.isBlank()) {
+				ioPanel.appendLine(OutputType.ERROR, message);
+			}
 		}
 		boolean passed = result.path("passed").asBoolean(false);
+		String verdict = result.path("verdict").asText(passed ? "ACCEPTED" : "WRONG_ANSWER");
 		ioPanel.appendLine(passed ? OutputType.OUTPUT : OutputType.ERROR,
-				passed ? "All subtasks passed." : "One or more subtasks failed.");
+				passed ? "All subtasks passed." : "Verdict: " + verdictLabel(verdict) + ".");
 		renderCodeReview(result, ioPanel, passed);
+	}
+
+	private static String verdictLabel(String verdict) {
+		return switch (verdict.toUpperCase(Locale.ROOT)) {
+			case "ACCEPTED" -> "Accepted";
+			case "WRONG_ANSWER" -> "Wrong answer";
+			case "TIME_LIMIT_EXCEEDED" -> "Time limit exceeded";
+			case "MEMORY_LIMIT_EXCEEDED" -> "Memory limit exceeded";
+			case "COMPILATION_ERROR" -> "Compilation error";
+			case "RUNTIME_ERROR" -> "Runtime error";
+			case "OUTPUT_LIMIT_EXCEEDED" -> "Output limit exceeded";
+			default -> verdict.toLowerCase(Locale.ROOT).replace('_', ' ');
+		};
 	}
 
 	/**

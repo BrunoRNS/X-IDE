@@ -3,12 +3,19 @@ package org.xide.editor.ui;
 import java.awt.BorderLayout;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.event.ChangeListener;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,14 +24,15 @@ import org.xide.ui.ThemeBorder;
 
 import io.simpleide.api.Debugger;
 import io.simpleide.api.LanguageServers;
-import io.simpleide.api.SimpleEditor;
 import io.simpleide.lsp.LspStatus;
 import io.simpleide.ui.editor.Editor;
-import io.simpleide.ui.menubar.ThemeManager;
+import io.simpleide.ui.editor.EditorManager;
+import io.simpleide.ui.editor.EditorTab;
+import io.simpleide.ui.treefile.SimpleIDEFile;
 
 /**
- * Hosts the SIMPLE-IDE editor for the currently open file and owns its language server
- * status.
+ * Hosts the SIMPLE-IDE editor manager and its tabs, and exposes the selected source to
+ * the exam editor.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -36,80 +44,105 @@ public final class SourceEditorPane extends JPanel {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(SourceEditorPane.class);
 
+	private static final List<SourceEditorPane> activePanes = new CopyOnWriteArrayList<>();
+
+	private static volatile LspStatus latestLanguageServerStatus;
+
 	private final JLabel lspStatusLabel = new JLabel("Select a file to open.");
 
-	private transient SimpleEditor simpleEditor;
+	private final EditorManager editorManager;
 
-	private Editor textEditor;
+	private final List<Consumer<EditorTab>> selectedTabListeners = new ArrayList<>();
+
+	private final ChangeListener tabSelectionListener;
+
+	private final Timer tabLoadMonitor = new Timer(100, event -> notifyWhenSelectedTabIsReady());
 
 	private long editorGeneration;
 
 	public SourceEditorPane() {
+		this(() -> {
+		}, () -> {
+		}, () -> {
+		});
+	}
+
+	/**
+	 * Creates the editor manager with the workspace actions shown on its welcome tab.
+	 * @param createFile action for creating a workspace file
+	 * @param createFolder action for creating a workspace folder
+	 * @param openFolder action for selecting a workspace
+	 */
+	public SourceEditorPane(Runnable createFile, Runnable createFolder, Runnable openFolder) {
 		super(new BorderLayout());
+		Objects.requireNonNull(createFile, "createFile");
+		Objects.requireNonNull(createFolder, "createFolder");
+		Objects.requireNonNull(openFolder, "openFolder");
+		EditorManager manager = EditorManager.getInstance();
+		if (manager == null) {
+			new EditorManager(createFile, createFolder, openFolder, SourceEditorPane::publishLanguageServerStatus);
+			manager = EditorManager.getInstance();
+		}
+		if (manager == null) {
+			throw new IllegalStateException("SIMPLE-IDE editor manager was not initialized.");
+		}
+		editorManager = manager;
+		activePanes.add(this);
+		JTabbedPane tabs = manager.getJTabbedPane();
+		tabLoadMonitor.setRepeats(false);
+		tabSelectionListener = event -> {
+			notifySelectedTabListeners();
+			tabLoadMonitor.restart();
+		};
+		tabs.addChangeListener(tabSelectionListener);
+		add(tabs, BorderLayout.CENTER);
 		lspStatusLabel.setOpaque(true);
 		lspStatusLabel.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(1, 0, 0, 0),
 				BorderFactory.createEmptyBorder(4, 8, 4, 8)));
 		add(lspStatusLabel, BorderLayout.SOUTH);
+		LspStatus latestStatus = latestLanguageServerStatus;
+		if (latestStatus != null) {
+			updateLanguageServerStatus(latestStatus);
+		}
 	}
 
 	/**
-	 * Opens a file, replacing the current editor and starting its language server when
-	 * available.
+	 * Opens a file in a managed tab, selecting its existing tab when it is already open.
 	 * @param path file to open
 	 * @throws IOException when SIMPLE-IDE cannot open the file
 	 */
 	public void open(Path path) throws IOException {
-		closeEditor();
-		long generation = ++editorGeneration;
+		Objects.requireNonNull(path, "path");
 		lspStatusLabel.setText(LanguageServers.isSupported(path) ? "LSP: checking availability..."
 				: "LSP: unavailable for this language or platform");
-		simpleEditor = SimpleEditor.open(path, status -> updateLanguageServerStatus(generation, status));
-		registerTheme();
-		add(simpleEditor.component(), BorderLayout.CENTER);
+		editorManager.openFile(SimpleIDEFile.lazy(path));
 		revalidate();
 		repaint();
-
-		if (LanguageServers.isSupported(path)) {
-			simpleEditor.startLanguageServer().exceptionally(error -> {
-				LOGGER.error("Could not start the local language server for {}", path, error);
-				SwingUtilities.invokeLater(() -> {
-					if (generation == editorGeneration) {
-						lspStatusLabel.setText("LSP: failed to start");
-					}
-				});
-				return null;
-			});
-		}
-		else {
+		if (!LanguageServers.isSupported(path)) {
 			LOGGER.info("No language server is available for {} on this platform; local syntax support remains active",
 					path);
 		}
 	}
 
-	/** Closes the current editor and unregisters its theme. */
+	/** Closes the managed editor tabs. */
 	public void closeEditor() {
-		if (simpleEditor == null) {
-			return;
-		}
 		editorGeneration++;
-		remove(simpleEditor.component());
-		if (textEditor != null) {
-			ThemeManager.getInstance().unregister(textEditor);
-			textEditor = null;
-		}
-		simpleEditor.close();
-		simpleEditor = null;
+		activePanes.remove(this);
+		tabLoadMonitor.stop();
+		editorManager.closeAllEditors();
+		editorManager.getJTabbedPane().removeChangeListener(tabSelectionListener);
+		selectedTabListeners.clear();
 		lspStatusLabel.setText("Select a file to open.");
 		revalidate();
 		repaint();
 	}
 
 	/**
-	 * Whether an editable source is currently registered with the theme manager.
+	 * Whether the selected tab exposes editable source text.
 	 * @return {@code true} when the open file exposes editable text
 	 */
 	public boolean hasEditableSource() {
-		return textEditor != null;
+		return editorManager.getSelectedEditor() != null;
 	}
 
 	/**
@@ -118,15 +151,15 @@ public final class SourceEditorPane extends JPanel {
 	 * @throws IllegalStateException when no file is open or it has no editable text
 	 */
 	public EditorSource currentSource() {
-		if (simpleEditor == null) {
+		EditorTab selectedTab = editorManager.getSelectedEditorTab();
+		Editor textEditor = editorManager.getSelectedEditor();
+		if (selectedTab == null) {
 			throw new IllegalStateException("Open a source file in the SIMPLE-IDE editor first.");
 		}
-		try {
-			return new EditorSource(simpleEditor.path(), simpleEditor.textArea().getText());
+		if (textEditor == null) {
+			throw new IllegalStateException("The selected file does not have an editable source area.");
 		}
-		catch (IllegalStateException error) {
-			throw new IllegalStateException("The selected file does not have an editable source area.", error);
-		}
+		return new EditorSource(selectedTab.getFile().getPath(), textEditor.getText());
 	}
 
 	/**
@@ -134,8 +167,9 @@ public final class SourceEditorPane extends JPanel {
 	 * @throws IOException when the file cannot be written
 	 */
 	public void save() throws IOException {
-		if (simpleEditor != null) {
-			simpleEditor.save();
+		EditorTab selectedTab = editorManager.getSelectedEditorTab();
+		if (selectedTab != null) {
+			selectedTab.save();
 		}
 	}
 
@@ -144,7 +178,8 @@ public final class SourceEditorPane extends JPanel {
 	 * @return one-based breakpoint lines
 	 */
 	public List<Integer> breakpoints() {
-		return simpleEditor == null ? List.of() : simpleEditor.tab().getBreakpoints();
+		EditorTab selectedTab = editorManager.getSelectedEditorTab();
+		return selectedTab == null ? List.of() : selectedTab.getBreakpoints();
 	}
 
 	/**
@@ -152,21 +187,22 @@ public final class SourceEditorPane extends JPanel {
 	 * @return {@code true} when the file type supports debugging
 	 */
 	public boolean canDebug() {
-		return simpleEditor != null && Debugger.isSupported(simpleEditor.path());
+		EditorTab selectedTab = editorManager.getSelectedEditorTab();
+		return selectedTab != null && selectedTab.getEditor() != null
+				&& Debugger.isSupported(selectedTab.getFile().getPath());
 	}
 
-	private void registerTheme() {
-		try {
-			textEditor = simpleEditor.textArea();
-			ThemeManager.getInstance().register(textEditor);
-		}
-		catch (IllegalStateException error) {
-			LOGGER.debug("File has no editable text area; editor theme not registered.");
-		}
+	/**
+	 * Registers a callback for tab changes in the shared manager.
+	 * @param listener callback invoked with the selected tab, or {@code null} for the
+	 * welcome page
+	 */
+	public void addSelectedTabListener(Consumer<EditorTab> listener) {
+		selectedTabListeners.add(Objects.requireNonNull(listener, "listener"));
 	}
 
-	private void updateLanguageServerStatus(long generation, LspStatus status) {
-		LOGGER.info("LSP {}: {}", status.serverName(), status.state());
+	private void updateLanguageServerStatus(LspStatus status) {
+		long generation = editorGeneration;
 		String state = switch (status.state()) {
 			case CHECKING_VERSION -> "Checking";
 			case DOWNLOADING -> "Downloading";
@@ -182,6 +218,28 @@ public final class SourceEditorPane extends JPanel {
 				lspStatusLabel.setText("LSP: " + status.serverName() + " - " + state);
 			}
 		});
+	}
+
+	private static void publishLanguageServerStatus(LspStatus status) {
+		latestLanguageServerStatus = status;
+		LOGGER.info("LSP {}: {}", status.serverName(), status.state());
+		activePanes.forEach(pane -> pane.updateLanguageServerStatus(status));
+	}
+
+	private void notifyWhenSelectedTabIsReady() {
+		EditorTab selected = editorManager.getSelectedEditorTab();
+		if (selected != null && selected.isLoading()) {
+			tabLoadMonitor.restart();
+			return;
+		}
+		notifySelectedTabListeners();
+	}
+
+	private void notifySelectedTabListeners() {
+		EditorTab selected = editorManager.getSelectedEditorTab();
+		for (Consumer<EditorTab> listener : List.copyOf(selectedTabListeners)) {
+			listener.accept(selected);
+		}
 	}
 
 }

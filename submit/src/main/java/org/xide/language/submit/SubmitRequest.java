@@ -10,9 +10,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  *
  * <p>
  * {@code timeoutMs} and {@code memoryMb} are the request-wide defaults. The effective
- * limit of a case resolves in this order: the subtask value, then these request values,
- * then the language-specific worker default; the timeout is always capped by the
- * configured maximum.
+ * timeout for each subtask resolves in this order: the subtask value, then this request
+ * value, then the language-specific worker default; it is capped by the configured
+ * maximum and shared across that subtask's cases.
  *
  * @param language language id, or {@code null} to infer it from {@code fileName}
  * @param fileName source file name, or {@code null} to use the language default

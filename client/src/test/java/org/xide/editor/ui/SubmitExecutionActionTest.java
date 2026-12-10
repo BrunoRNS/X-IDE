@@ -44,7 +44,7 @@ class SubmitExecutionActionTest {
 
 		render(new SubmitExecutionAction(problem()), result, panel);
 
-		assertTrue(panel.getOutputText().contains("Subtask 1: passed"));
+		assertTrue(panel.getOutputText().contains("Subtask 1: Accepted"));
 		assertTrue(panel.getOutputText().contains("All subtasks passed."));
 		assertTrue(panel.getOutputText().contains("AI review: passed"));
 	}
@@ -76,7 +76,7 @@ class SubmitExecutionActionTest {
 	}
 
 	@Test
-	void skipsTheAiReviewWhenASubtaskFails() throws Exception {
+	void rendersWrongAnswerAndSkipsTheAiReviewWhenDetailsAreUnavailable() throws Exception {
 		IOPanel panel = new IOPanel();
 		JsonNode result = MAPPER.readTree("""
 				{"subtasks":[false],"passed":false,"codeReviewPassed":null}
@@ -84,8 +84,39 @@ class SubmitExecutionActionTest {
 
 		render(new SubmitExecutionAction(problem()), result, panel);
 
-		assertTrue(panel.getOutputText().contains("One or more subtasks failed."));
+		assertTrue(panel.getOutputText().contains("Subtask 1: Wrong answer"));
+		assertTrue(panel.getOutputText().contains("Verdict: Wrong answer."));
 		assertTrue(panel.getOutputText().contains("AI review: not run (subtasks failed)"));
+	}
+
+	@Test
+	void rendersTheSpecificTimeoutVerdictAndCase() throws Exception {
+		IOPanel panel = new IOPanel();
+		JsonNode result = MAPPER.readTree("""
+				{"subtasks":[false],"passed":false,"verdict":"TIME_LIMIT_EXCEEDED",
+				 "subtaskResults":[{"passed":false,"verdict":"TIME_LIMIT_EXCEEDED","failedCase":2,
+				  "message":"Subtask exceeded its 10,000 ms execution-time limit."}]}
+				""");
+
+		render(new SubmitExecutionAction(problem()), result, panel);
+
+		assertTrue(panel.getOutputText().contains("Subtask 1: Time limit exceeded (case 2)"));
+		assertTrue(panel.getOutputText().contains("Verdict: Time limit exceeded."));
+	}
+
+	@Test
+	void rendersCompilationDiagnostics() throws Exception {
+		IOPanel panel = new IOPanel();
+		JsonNode result = MAPPER.readTree("""
+				{"subtasks":[false],"passed":false,"verdict":"COMPILATION_ERROR",
+				 "subtaskResults":[{"passed":false,"verdict":"COMPILATION_ERROR","failedCase":null,
+				  "message":"cannot find symbol"}]}
+				""");
+
+		render(new SubmitExecutionAction(problem()), result, panel);
+
+		assertTrue(panel.getOutputText().contains("Compilation error"));
+		assertTrue(panel.getOutputText().contains("cannot find symbol"));
 	}
 
 	private static ProblemDTO problem() {

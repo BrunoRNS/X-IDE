@@ -1,14 +1,15 @@
 package org.xide.sandbox.submit;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 import org.xide.config.SubmitConfig;
 import org.xide.language.Language;
 import org.xide.language.submit.SubmitResult;
+import org.xide.language.submit.SubmissionVerdict;
 import org.xide.language.submit.Subtask;
+import org.xide.language.submit.SubtaskResult;
 import org.xide.language.submit.TestCase;
 import org.xide.sandbox.ProcessOutcome;
 import org.xide.sandbox.SandboxedProgram;
@@ -68,28 +69,65 @@ public final class SubmitSandbox {
 		try (Program program = programFactory.create(config, language, fileName, code, compileMemory)) {
 			ProcessOutcome compiled = program.compile(compileTimeout);
 			if (!compiled.succeeded()) {
-				return SubmitResult.of(Collections.nCopies(subtasks.size(), false));
+				return SubmitResult.compilationFailure(subtasks.size(), diagnostic(compiled.output()));
 			}
-			List<Boolean> results = new ArrayList<>(subtasks.size());
+			List<SubtaskResult> results = new ArrayList<>(subtasks.size());
 			for (Subtask subtask : subtasks) {
 				results.add(runSubtask(program, subtask, defaultTimeout, maxTimeout, defaultMemory));
 			}
-			return SubmitResult.of(results);
+			return SubmitResult.ofResults(results);
 		}
 	}
 
-	private static boolean runSubtask(Program program, Subtask subtask, long defaultTimeout, long maxTimeout,
+	private static SubtaskResult runSubtask(Program program, Subtask subtask, long defaultTimeout, long maxTimeout,
 			int defaultMemory) throws InterruptedException {
 		long timeout = Math.min(subtask.timeoutOrDefault(defaultTimeout), maxTimeout);
+		long elapsed = 0;
 		int memory = subtask.memoryOrDefault(defaultMemory);
-		boolean passed = true;
+		int caseIndex = 0;
 		for (TestCase testCase : subtask.cases()) {
-			ProcessOutcome outcome = program.execute(testCase.input(), timeout, memory);
-			boolean matched = outcome.succeeded()
-					&& OutputComparator.matches(testCase.expectedOutput(), outcome.output());
-			passed = passed && matched;
+			caseIndex++;
+			long remaining = timeout - elapsed;
+			if (remaining <= 0) {
+				return SubtaskResult.failed(SubmissionVerdict.TIME_LIMIT_EXCEEDED, caseIndex,
+						"Subtask exceeded its " + timeout + " ms execution-time limit.");
+			}
+			ProcessOutcome outcome = program.execute(testCase.input(), remaining, memory);
+			long duration = Math.max(0, outcome.durationMs());
+			elapsed = duration >= remaining ? timeout : elapsed + duration;
+			if (outcome.timedOut()) {
+				return SubtaskResult.failed(SubmissionVerdict.TIME_LIMIT_EXCEEDED, caseIndex,
+						"Subtask exceeded its " + timeout + " ms execution-time limit.");
+			}
+			if (outcome.truncated()) {
+				return SubtaskResult.failed(SubmissionVerdict.OUTPUT_LIMIT_EXCEEDED, caseIndex,
+						"Program output exceeded the configured output limit.");
+			}
+			if (outcome.exitCode() != 0) {
+				String details = diagnostic(outcome.output());
+				String message = "Program exited with code " + outcome.exitCode() + ".";
+				if (!details.isEmpty()) {
+					message += " " + details;
+				}
+				return SubtaskResult.failed(SubmissionVerdict.RUNTIME_ERROR, caseIndex, message);
+			}
+			if (!OutputComparator.matches(testCase.expectedOutput(), outcome.output())) {
+				return SubtaskResult.failed(SubmissionVerdict.WRONG_ANSWER, caseIndex,
+						"Output did not match the expected result.");
+			}
 		}
-		return passed;
+		return SubtaskResult.accepted();
+	}
+
+	private static String diagnostic(String output) {
+		if (output == null || output.isBlank()) {
+			return "";
+		}
+		String text = output.strip();
+		if (text.length() <= 2_000) {
+			return text;
+		}
+		return text.substring(0, 2_000) + "\n[diagnostic truncated]";
 	}
 
 	private static Program createProgram(SubmitConfig config, Language language, String fileName, String code,
