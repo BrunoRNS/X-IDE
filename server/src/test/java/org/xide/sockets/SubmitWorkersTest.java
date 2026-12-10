@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.websocket.RemoteEndpoint;
 import jakarta.websocket.Session;
@@ -145,9 +145,10 @@ class SubmitWorkersTest {
 
 			SubmitWorkers.complete(SocketMessage.errorResponse("/submit", "worker exploded", requestId));
 
-			ExecutionException failure = assertThrows(ExecutionException.class,
-					() -> response.get(5, TimeUnit.SECONDS));
-			assertEquals("worker exploded", failure.getCause().getMessage());
+			assertThatThrownBy(() -> response.get(5, TimeUnit.SECONDS))
+					.isInstanceOf(ExecutionException.class)
+					.cause()
+					.hasMessage("worker exploded");
 		}
 		finally {
 			caller.shutdownNow();

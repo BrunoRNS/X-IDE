@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.websocket.Session;
 import org.junit.jupiter.api.Test;
@@ -60,10 +60,11 @@ class SubmissionControllerTest {
 		WebSocketRouter router = new WebSocketRouter();
 		router.register(controller);
 
-		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
+		assertThatThrownBy(() -> {
 			router.dispatch(SocketMessage.text("/problem/submission/me", Map.of("idProblem", 34L)), session);
-		});
-		assertTrue(exception.getCause() instanceof IllegalArgumentException);
+		}).isInstanceOf(IllegalStateException.class)
+				.cause()
+				.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	private static Session fakeSession() {
