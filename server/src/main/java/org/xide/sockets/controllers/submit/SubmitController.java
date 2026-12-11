@@ -196,6 +196,7 @@ public final class SubmitController {
 			case JAVA -> ".java";
 			case CPP -> ".cpp";
 			case C -> ".c";
+			case CSHARP -> ".cs";
 			case RUST -> ".rs";
 			case GO -> ".go";
 			case GROOVY -> ".groovy";

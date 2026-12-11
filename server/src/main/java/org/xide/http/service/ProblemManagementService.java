@@ -38,6 +38,15 @@ public final class ProblemManagementService {
 
 	public static Problem create(CreateOrUpdateProblem data, UploadedFile uploadedPdf) throws Exception {
 		Path pdf = ProblemsService.savePdf(uploadedPdf);
+		return create(data, pdf);
+	}
+
+	public static Problem create(CreateOrUpdateProblem data, byte[] pdfContent, String filename) throws Exception {
+		Path pdf = ProblemsService.savePdf(pdfContent, filename);
+		return create(data, pdf);
+	}
+
+	private static Problem create(CreateOrUpdateProblem data, Path pdf) throws Exception {
 		try {
 			return ProblemRepository.insertProblem(data.title(), data.balloon(), data.bigO(), pdf,
 					data.recommentation(), toTimes(data.limits()), toCodeExamples(data.exampleCodes()),

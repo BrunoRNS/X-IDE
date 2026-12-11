@@ -35,7 +35,9 @@ public class InitDatabase {
 			smt.execute(Problem.getProblemTableCreate());
 			addMissingProblemColumns(smt);
 			smt.execute(Problem.getProblemTimesTableCreate());
+			addCSharpLanguage(smt, "problem_times");
 			smt.execute(Example.getTableCreate());
+			addCSharpLanguage(smt, "example");
 			smt.execute(Soluction.getTableCreate());
 			smt.execute(Code.getTableCreate());
 			smt.execute(Submission.getTableCreate());
@@ -81,6 +83,20 @@ public class InitDatabase {
 		smt.execute("ALTER TABLE submissions MODIFY COLUMN state ENUM('wa', 'accepted', 'presentation_error', "
 				+ "'time_limite_exceeded', 'memory_exceeded', 'compilation_error', 'runtime_error', "
 				+ "'output_limit_exceeded') NOT NULL");
+	}
+
+	private void addCSharpLanguage(Statement smt, String table) throws Exception {
+		try (ResultSet columns = smt.executeQuery("SHOW COLUMNS FROM " + table + " LIKE 'lang'")) {
+			if (columns.next()) {
+				String type = columns.getString("Type");
+				if (type != null && type.contains("'csharp'")) {
+					return;
+				}
+			}
+		}
+		smt.execute("ALTER TABLE " + table
+				+ " MODIFY COLUMN lang ENUM('python', 'kotlin', 'java', 'cpp', 'c', 'rust', 'go', 'groovy', "
+				+ "'javascript', 'csharp') NOT NULL");
 	}
 
 	public void configureDevMode() {

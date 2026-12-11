@@ -86,6 +86,10 @@ public class Routers {
 			CompetitionController.problemPdf(ctx);
 		});
 
+		config.routes.post("/competition/problems/import-xide", (ctx) -> {
+			CompetitionController.importXideProblem(ctx);
+		});
+
 		config.routes.post("/competition/start", (ctx) -> {
 			CompetitionController.start(ctx);
 		});
