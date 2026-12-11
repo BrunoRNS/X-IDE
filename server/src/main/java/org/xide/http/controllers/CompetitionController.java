@@ -9,10 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.Locale;
 
 import io.javalin.http.Context;
 import org.xide.http.service.CompetitionService;
+import org.xide.http.service.XideProblemImporter;
 import org.xide.models.Problem;
+import org.xide.models.enums.BalloonColor;
 import org.xide.repository.ProblemRepository;
 import org.xide.states.CompetitionState;
 
@@ -72,6 +75,29 @@ public class CompetitionController {
 		CompetitionState.setProblems(problems);
 		CompetitionService.start(endDate, startDate);
 		ctx.json(Map.of("status", "started", "startDate", startDate.toString(), "endDate", endDate.toString()));
+	}
+
+	public static void importXideProblem(Context ctx) {
+		BalloonColor balloon;
+		try {
+			balloon = BalloonColor.valueOf(ctx.formParam("balloon").trim().toUpperCase(Locale.ROOT));
+		}
+		catch (IllegalArgumentException | NullPointerException e) {
+			ctx.status(400).json(Map.of("error", "Choose a valid balloon color."));
+			return;
+		}
+
+		try {
+			Problem problem = XideProblemImporter.importProblem(ctx.uploadedFile("archive"), balloon);
+			ctx.status(201).json(Map.of("id", problem.getId(), "title", problem.getTitle()));
+		}
+		catch (IllegalArgumentException e) {
+			ctx.status(400).json(Map.of("error", e.getMessage()));
+		}
+		catch (Exception e) {
+			LOGGER.log(Level.SEVERE, "Could not import X-IDE problem archive", e);
+			ctx.status(500).json(Map.of("error", "Could not import the .xide problem."));
+		}
 	}
 
 	public static void problemPdf(Context ctx) {

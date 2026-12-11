@@ -54,6 +54,18 @@ class CompetitionPageAssetsTest {
 		assertTrue(html.contains("id=\"countdownEnd\""));
 	}
 
+	@Test
+	void competitionTemplateExposesTheXideImportModalAndScript() throws IOException {
+		String html = resource("/templates/competition.html");
+		String script = resource("/public/import-xide.js");
+
+		assertTrue(html.contains("id=\"openXideImportButton\""));
+		assertTrue(html.contains("id=\"xideImportModal\""));
+		assertTrue(html.contains("name=\"balloon\""));
+		assertTrue(html.contains("name=\"archive\""));
+		assertTrue(script.contains("fetch('/competition/problems/import-xide'"));
+	}
+
 	private String resource(String path) throws IOException {
 		try (InputStream stream = getClass().getResourceAsStream(path)) {
 			assertNotNull(stream, path);

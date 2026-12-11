@@ -12,8 +12,8 @@ import java.util.Locale;
  */
 public enum Lang {
 
-	PYTHON("python"), KOTLIN("kotlin"), JAVA("java"), CPP("cpp"), C("c"), RUST("rust"), GO("go"), GROOVY("groovy"),
-	JAVASCRIPT("javascript");
+	PYTHON("python"), KOTLIN("kotlin"), JAVA("java"), CPP("cpp"), C("c"), CSHARP("csharp"), RUST("rust"), GO("go"),
+	GROOVY("groovy"), JAVASCRIPT("javascript");
 
 	private final String name;
 
@@ -34,6 +34,7 @@ public enum Lang {
 			case "java" -> JAVA;
 			case "c++", "cpp" -> CPP;
 			case "c" -> C;
+			case "csharp", "c#", "cs" -> CSHARP;
 			case "rust" -> RUST;
 			case "go", "golang" -> GO;
 			case "groovy" -> GROOVY;

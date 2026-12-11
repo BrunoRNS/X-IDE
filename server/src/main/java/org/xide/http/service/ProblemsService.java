@@ -22,16 +22,25 @@ public class ProblemsService {
 	private static final String UPLOADS_DIRECTORY_PROPERTY = "xide.uploads.dir";
 
 	public static Path savePdf(UploadedFile file) throws IOException {
+		Path target = pdfTarget(file.filename());
+		FileUtil.streamToFile(file.content(), target.toString());
+		return target;
+	}
+
+	public static Path savePdf(byte[] content, String filename) throws IOException {
+		Path target = pdfTarget(filename);
+		Files.write(target, content);
+		return target;
+	}
+
+	private static Path pdfTarget(String filename) throws IOException {
 		Path directory = uploadsDirectory().resolve("pdf").toAbsolutePath().normalize();
 		Files.createDirectories(directory);
 
-		String filename = sanitizeFilename(file.filename());
-		Path target = directory.resolve(UUID.randomUUID() + "-" + filename).normalize();
+		Path target = directory.resolve(UUID.randomUUID() + "-" + sanitizeFilename(filename)).normalize();
 		if (!target.startsWith(directory)) {
-			throw new IOException("Invalid file name: " + file.filename());
+			throw new IOException("Invalid file name: " + filename);
 		}
-
-		FileUtil.streamToFile(file.content(), target.toString());
 		return target;
 	}
 
