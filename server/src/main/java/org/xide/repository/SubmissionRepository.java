@@ -28,6 +28,9 @@ import org.xide.utils.SqlUtil;
  */
 public class SubmissionRepository {
 
+	public record SubmissionSummary(Long userId, Long problemId, SubmissionState state, LocalDateTime date) {
+	}
+
 	public static long insertSubmission(Long userId, Long problemId, Path sourceFile, SubmissionState state)
 			throws Exception {
 		java.sql.Connection conn = Connection.connect();
@@ -122,6 +125,27 @@ public class SubmissionRepository {
 				submissions.add(getSubmission(result));
 			}
 			return submissions;
+		}
+	}
+
+	public static List<SubmissionSummary> getSubmissionsByUserAndProblem(long userId, long problemId) throws Exception {
+		String sql = SqlUtil.readSqlToString("sql/repository/submission/getSubmissionsByUserAndProblem.sql");
+		java.sql.Connection conn = Connection.connect();
+		try (PreparedStatement statement = conn.prepareStatement(sql)) {
+			statement.setLong(1, userId);
+			statement.setLong(2, problemId);
+			try (ResultSet result = statement.executeQuery()) {
+				List<SubmissionSummary> submissions = new ArrayList<>();
+				while (result.next()) {
+					String stateValue = result.getString("submission_state");
+					SubmissionState state = SubmissionState.valueOf(stateValue.toUpperCase(Locale.ROOT));
+					Timestamp timestamp = result.getTimestamp("submission_date");
+					LocalDateTime date = timestamp == null ? null : timestamp.toLocalDateTime();
+					submissions.add(new SubmissionSummary(result.getLong("user_id"), result.getLong("problem_id"),
+							state, date));
+				}
+				return submissions;
+			}
 		}
 	}
 

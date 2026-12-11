@@ -34,7 +34,7 @@ public final class VirtualMachineDetector {
 	}
 
 	private static boolean linuxVirtualMachine() {
-		String virtualization = readCommand("systemd-detect-virt");
+		String virtualization = readCommand("systemd-detect-virt", "--vm");
 		if (!virtualization.isBlank() && !virtualization.equalsIgnoreCase("none")) {
 			return true;
 		}

@@ -39,6 +39,7 @@ public class InitDatabase {
 			smt.execute(Soluction.getTableCreate());
 			smt.execute(Code.getTableCreate());
 			smt.execute(Submission.getTableCreate());
+			addSubmissionStates(smt);
 			smt.execute(Submission.getTriggerInsert());
 		}
 		configureDevMode();
@@ -61,6 +62,25 @@ public class InitDatabase {
 		if (!hasColumn(smt, "problem", "restriction")) {
 			smt.execute("ALTER TABLE problem ADD COLUMN restriction TEXT");
 		}
+	}
+
+	/**
+	 * Adds detailed verdicts to databases created before submission errors were
+	 * distinguishable from wrong answers.
+	 */
+	private void addSubmissionStates(Statement smt) throws Exception {
+		try (ResultSet columns = smt.executeQuery("SHOW COLUMNS FROM submissions LIKE 'state'")) {
+			if (columns.next()) {
+				String type = columns.getString("Type");
+				if (type != null && type.contains("'compilation_error'") && type.contains("'runtime_error'")
+						&& type.contains("'output_limit_exceeded'")) {
+					return;
+				}
+			}
+		}
+		smt.execute("ALTER TABLE submissions MODIFY COLUMN state ENUM('wa', 'accepted', 'presentation_error', "
+				+ "'time_limite_exceeded', 'memory_exceeded', 'compilation_error', 'runtime_error', "
+				+ "'output_limit_exceeded') NOT NULL");
 	}
 
 	public void configureDevMode() {

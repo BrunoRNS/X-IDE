@@ -53,26 +53,34 @@ make run-server
 Open `https://localhost:8443/` (or `https://<LAN-IP>:8443/` from another device).  
 The certificate is self-signed — verify the SHA-256 fingerprint printed at startup before accepting.
 
+### Run the desktop client in Docker (Linux/X11)
+
+Build the image from the repository root:
+
+```bash
+docker build -f infra/client/Dockerfile -t xide-client .
+```
+
+Allow the container to connect to your X11 session, then start the client. Replace
+the sample address with the address of your X-IDE server:
+
+```bash
+xhost +SI:localuser:root
+docker run --rm \
+  -e DISPLAY \
+  -v /tmp/.X11-unix:/tmp/.X11-unix \
+  -v xide-client-data:/root/.xide \
+  xide-client --endpoint wss://192.168.1.10:8443/ws/socket
+xhost -SI:localuser:root
+```
+
+The CD workflow publishes the client as `ghcr.io/brunorns/xide-client` and
+`<DOCKERHUB_USERNAME>/xide-client`. Docker Hub publishing requires the
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets.
+
 ## Architecture
 
-```mermaid
-graph TB
-    Client[Browser / Swing Client]
-    Nginx[Nginx TLS 1.3<br/>Port 8443]
-    Javalin[Javalin + Thymeleaf<br/>Port 8081]
-    Tyrus[Tyrus WebSocket<br/>Port 8082]
-    MySQL[(MySQL 8.4<br/>Port 3306)]
-    Ollama[Ollama<br/>Port 11434]
-    Classroom[Classroom Files<br/>Ports 8083-8102]
-
-    Client -->|HTTPS + WSS| Nginx
-    Nginx -->|/ → HTTP| Javalin
-    Nginx -->|/ws/ → WS| Tyrus
-    Nginx -->|/classroom/ → HTTP| Classroom
-    Javalin --> MySQL
-    Tyrus --> MySQL
-    Javalin -.-> Ollama
-```
+![X-IDE architecture: from student code to isolated execution](docs/images/xide-como-funciona.png)
 
 | Component | Technology | Port |
 | ----------- | ------------ | ------ |

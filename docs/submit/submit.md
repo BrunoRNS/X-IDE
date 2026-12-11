@@ -39,10 +39,13 @@ is protected: log in through `/ws/socket`, then send `/submit` on the same sessi
 - `timeoutMs` and `memoryMb` are the request-wide defaults. A subtask timeout overrides
   the request timeout; when both are absent, the language-specific worker default applies.
   The configured maximum caps every timeout.
+- A timeout is a separate execution-time budget for each subtask. The worker starts that
+  budget after compilation and consumes it across that subtask's cases; other subtasks,
+  network transit, queueing, and the server's wait for the worker do not consume it.
 - Each subtask carries one or more `cases`, each with `input` and `expectedOutput`.
 - The source is compiled once and reused by every case. Each case runs in a new process.
-- A case passes when the program exits successfully before its timeout and the normalized
-  output equals `expectedOutput`.
+- A case passes when the program exits successfully within the subtask's remaining
+  execution budget and the normalized output equals `expectedOutput`.
 - A subtask passes only when **all** of its cases pass (the AND of the cases).
 - `passed` is the AND of every subtask.
 - An empty `subtasks` list, or a subtask without `cases`, is rejected with an error.
@@ -57,19 +60,29 @@ Kotlin 4×.
 {
   "subtasks": [true, false],
   "passed": false,
+  "verdict": "TIME_LIMIT_EXCEEDED",
+  "subtaskResults": [
+    { "passed": true, "verdict": "ACCEPTED", "failedCase": null, "message": "" },
+    {
+      "passed": false,
+      "verdict": "TIME_LIMIT_EXCEEDED",
+      "failedCase": 2,
+      "message": "Subtask exceeded its 10000 ms execution-time limit."
+    }
+  ],
   "submissionId": 42,
   "codeReviewPassed": null,
   "codeReviewError": null
 }
 ```
 
-`subtasks` has one boolean per requested subtask, in request order. `passed` is `true`
-only when every subtask passed. No time or timing field is returned: the response only
-reports pass/fail per subtask and overall. `submissionId` is the persisted database id.
-When all tests pass, `codeReviewPassed` reports the optional AI review; the review does
+`subtasks` and `subtaskResults` have one entry per requested subtask, in request order.
+`verdict` reports the overall result; a failed subtask identifies its first failing case
+and reason. Verdicts include `WRONG_ANSWER`, `TIME_LIMIT_EXCEEDED`, `RUNTIME_ERROR`,
+`COMPILATION_ERROR`, and `OUTPUT_LIMIT_EXCEEDED`. `submissionId` is the persisted database
+id. When all tests pass, `codeReviewPassed` reports the optional AI review; the review does
 not change the judge result. It is `null` when the tests fail or the review is unavailable,
-in which case `codeReviewError` explains the temporary failure. A compilation failure
-fails every subtask.
+in which case `codeReviewError` explains the temporary failure.
 
 ## Example
 
@@ -94,6 +107,16 @@ The first subtask passes and the second fails, so the response is:
 {
   "subtasks": [true, false],
   "passed": false,
+  "verdict": "WRONG_ANSWER",
+  "subtaskResults": [
+    { "passed": true, "verdict": "ACCEPTED", "failedCase": null, "message": "" },
+    {
+      "passed": false,
+      "verdict": "WRONG_ANSWER",
+      "failedCase": 1,
+      "message": "Output did not match the expected result."
+    }
+  ],
   "submissionId": 42,
   "codeReviewPassed": null,
   "codeReviewError": null

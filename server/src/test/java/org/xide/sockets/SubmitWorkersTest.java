@@ -10,11 +10,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.websocket.RemoteEndpoint;
@@ -145,9 +145,9 @@ class SubmitWorkersTest {
 
 			SubmitWorkers.complete(SocketMessage.errorResponse("/submit", "worker exploded", requestId));
 
-			ExecutionException failure = assertThrows(ExecutionException.class,
-					() -> response.get(5, TimeUnit.SECONDS));
-			assertEquals("worker exploded", failure.getCause().getMessage());
+			assertThatThrownBy(() -> response.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+				.cause()
+				.hasMessage("worker exploded");
 		}
 		finally {
 			caller.shutdownNow();

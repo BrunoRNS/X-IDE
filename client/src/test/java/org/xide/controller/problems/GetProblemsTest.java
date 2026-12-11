@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.LongNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.xide.problem.dto.ProblemDTO;
+import org.xide.problem.dto.SubmissionDTO;
 import org.xide.problem.service.CompetitionService;
 import org.xide.problem.service.ProblemService;
 import org.xide.protocol.SocketMessage;
@@ -52,10 +53,22 @@ class GetProblemsTest {
 	}
 
 	@Test
+	void bindsSubmissionListAndUpdatesSubmissions() {
+		WebSocketRouter router = new WebSocketRouter();
+		router.register(new GetProblems());
+
+		SubmissionDTO[] submissions = { new SubmissionDTO(7L, 1L, "accepted", "2026-12-10T12:00:00") };
+		router.dispatch(SocketMessage.response("/problem/submission/me", SocketMessageCodec.toJsonNode(submissions)));
+
+		assertEquals(List.of(submissions), ProblemService.getSubmissions());
+	}
+
+	@Test
 	void clearsCompetitionStateThroughItsOwningServices() {
 		CompetitionService.setCompetitionTime(90);
 		CompetitionService.setCompetitionEndTime(180);
 		ProblemService.setProblems(List.of(new ProblemDTO(1L, "Sum")));
+		ProblemService.setSubmissions(List.of(new SubmissionDTO(7L, 1L, "accepted", "2026-12-10T12:00:00")));
 
 		CompetitionService.clear();
 		ProblemService.clear();
@@ -63,6 +76,7 @@ class GetProblemsTest {
 		assertEquals(-1, CompetitionService.getCompetitionTime());
 		assertEquals(-1, CompetitionService.getCompetitionEndTime());
 		assertEquals(List.of(), ProblemService.getProblems());
+		assertEquals(List.of(), ProblemService.getSubmissions());
 	}
 
 }

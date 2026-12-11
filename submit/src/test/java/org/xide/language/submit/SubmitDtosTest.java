@@ -65,4 +65,16 @@ class SubmitDtosTest {
 		assertTrue(new SubmitResult(null, false).subtasks().isEmpty());
 	}
 
+	@Test
+	void serializesDetailedSubtaskVerdicts() {
+		SubmitResult result = SubmitResult
+			.ofResults(List.of(SubtaskResult.failed(SubmissionVerdict.TIME_LIMIT_EXCEEDED, 2, "Time limit exceeded.")));
+
+		JsonNode json = SocketMessageCodec.toJsonNode(result);
+
+		assertEquals("TIME_LIMIT_EXCEEDED", json.path("subtaskResults").get(0).path("verdict").asText());
+		assertEquals(2, json.path("subtaskResults").get(0).path("failedCase").intValue());
+		assertEquals("Time limit exceeded.", json.path("subtaskResults").get(0).path("message").asText());
+	}
+
 }

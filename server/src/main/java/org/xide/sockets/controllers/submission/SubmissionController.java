@@ -1,9 +1,13 @@
 package org.xide.sockets.controllers.submission;
 
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.websocket.Session;
+import org.xide.models.User;
 import org.xide.repository.SubmissionRepository;
+import org.xide.sockets.ClientSessions;
+import org.xide.sockets.annotations.SocketBody;
 import org.xide.sockets.annotations.WebSocketController;
 import org.xide.sockets.annotations.WebSocketRoute;
 
@@ -65,6 +69,19 @@ public class SubmissionController {
 			List<SubmissionDto> submissions) {
 	}
 
+	public static record DtoGetSubmission(long idProblem) {
+	}
+
+	@FunctionalInterface
+	interface SubmissionLookup {
+
+		List<SubmissionRepository.SubmissionSummary> find(long userId, long problemId) throws Exception;
+
+	}
+
+	SubmissionLookup submissionLookup = SubmissionRepository::getSubmissionsByUserAndProblem;
+
+	@SuppressWarnings("null")
 	@WebSocketRoute("/submission/all")
 	public List<HistoryDto> getAll(Session session) {
 		try {
@@ -79,6 +96,30 @@ public class SubmissionController {
 		}
 	}
 
+	@WebSocketRoute(value = "/problem/submission/me", protectedRoute = true)
+	public List<SubmissionDto> getSubmissionByMe(Session session, @SocketBody DtoGetSubmission dto) {
+		User user = ClientSessions.getUser(session);
+		if (user == null || user.getId() == null) {
+			throw new IllegalArgumentException("A logged-in user is required to view submissions");
+		}
+		if (dto.idProblem() < 0) {
+			throw new IllegalArgumentException("Problem id must be positive");
+		}
+
+		try {
+			return submissionLookup.find(user.getId(), dto.idProblem())
+				.stream()
+				.map(submission -> new SubmissionDto(submission.userId(), submission.problemId(),
+						submission.state().toString().toLowerCase(Locale.ROOT),
+						submission.date() == null ? null : submission.date().toString()))
+				.toList();
+		}
+		catch (Exception e) {
+			throw new IllegalStateException("Could not load submissions for the logged-in user and problem", e);
+		}
+	}
+
+	@SuppressWarnings("null")
 	@WebSocketRoute("/submission/ranking")
 	public Board getRanking(Session session) {
 		try {

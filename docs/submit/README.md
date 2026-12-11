@@ -92,10 +92,14 @@ Compilation error (`compileError` appears only in this case):
 ## `/submit`
 
 Compiles once and runs every case of every subtask in a new process. A case passes only
-when it exits with code `0` before its timeout and the normalized output equals
-`expectedOutput`. A subtask passes when all its cases pass; `passed` is the AND of all
-subtasks. The timeout priority is subtask, request, then the language-specific worker
-default described above.
+when it exits with code `0` within the subtask's remaining execution budget and the
+normalized output equals `expectedOutput`. Each subtask gets its own budget, shared across
+its cases and started by the worker after compilation; network transit, queueing, and
+other subtasks do not consume it. A subtask passes when all its cases pass; `passed` is
+the AND of all subtasks. The response includes a `verdict` and per-subtask `subtaskResults`
+with the first failing case and a diagnostic (`WRONG_ANSWER`, `TIME_LIMIT_EXCEEDED`,
+`RUNTIME_ERROR`, `COMPILATION_ERROR`, or `OUTPUT_LIMIT_EXCEEDED`). The timeout priority
+is subtask, request, then the language-specific worker default described above.
 
 Request payload:
 
@@ -129,7 +133,19 @@ Request payload:
 Response:
 
 ```json
-{ "subtasks": [true, false], "passed": false }
+{
+  "subtasks": [false],
+  "passed": false,
+  "verdict": "RUNTIME_ERROR",
+  "subtaskResults": [
+    {
+      "passed": false,
+      "verdict": "RUNTIME_ERROR",
+      "failedCase": 1,
+      "message": "Program exited with code 1. ..."
+    }
+  ]
+}
 ```
 
 An empty `subtasks` list, or a subtask without `cases`, is rejected with an explicit error.

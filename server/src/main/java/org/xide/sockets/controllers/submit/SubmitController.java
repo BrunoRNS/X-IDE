@@ -40,9 +40,10 @@ import org.xide.utils.EnvRead;
  *
  * <p>
  * The worker correlates every response by the request id, so concurrent submissions do
- * not need a server-side execution lock. The wait is derived from the request limits:
- * compilation grace plus the timeout of every subtask case, bounded by
- * {@link SandboxRequests#MAX_WAIT_MS}.
+ * not need a server-side execution lock. The server wait is a separate response watchdog:
+ * compilation grace plus each subtask's execution budget, bounded by
+ * {@link SandboxRequests#MAX_WAIT_MS}. The worker enforces each subtask budget locally,
+ * independent of network and queue time.
  *
  * @since v1.1.0
  * @author BrunoRNS
@@ -87,11 +88,17 @@ public final class SubmitController {
 			}
 			boolean passed = result.path("passed").booleanValue();
 			List<Boolean> subtasks = readSubtasks(result.path("subtasks"));
+			boolean allSubtasksPassed = !subtasks.isEmpty() && subtasks.stream().allMatch(Boolean::booleanValue);
+			if (passed != allSubtasksPassed) {
+				throw new IllegalStateException("Submit worker returned an inconsistent overall verdict");
+			}
+			List<SubmissionSubtaskResult> subtaskResults = readSubtaskResults(result.path("subtaskResults"), subtasks);
+			String verdict = overallVerdict(subtaskResults, passed);
+			SubmissionState state = submissionState(verdict);
 			Path sourceFile = storeCode(user, problem, language, code);
 			long submissionId;
 			try {
-				submissionId = SubmissionRepository.insertSubmission(user.getId(), problem.getId(), sourceFile,
-						passed ? SubmissionState.ACCEPTED : SubmissionState.WA);
+				submissionId = SubmissionRepository.insertSubmission(user.getId(), problem.getId(), sourceFile, state);
 			}
 			catch (Exception error) {
 				try {
@@ -115,12 +122,16 @@ public final class SubmitController {
 					codeReviewError = "Code review is temporarily unavailable.";
 				}
 			}
-			return new SubmitResponse(subtasks, passed, submissionId, codeReviewPassed, codeReviewError);
+			return new SubmitResponse(subtasks, passed, submissionId, codeReviewPassed, codeReviewError, verdict,
+					subtaskResults);
 		}
 		catch (IllegalArgumentException | IllegalStateException error) {
 			throw error;
 		}
 		catch (Exception error) {
+			LOGGER.log(Level.SEVERE,
+					"Could not save or review submission for user " + user.getId() + " and problem " + problemId,
+					error);
 			throw new IllegalStateException("Could not save or review the submission", error);
 		}
 	}
@@ -233,10 +244,73 @@ public final class SubmitController {
 		return subtasks;
 	}
 
+	private static List<SubmissionSubtaskResult> readSubtaskResults(JsonNode values, List<Boolean> subtasks) {
+		if (!values.isArray()) {
+			return subtasks.stream()
+				.map(passed -> new SubmissionSubtaskResult(passed, passed ? "ACCEPTED" : "WRONG_ANSWER", null,
+						passed ? "" : "A test case failed."))
+				.toList();
+		}
+		if (values.size() != subtasks.size()) {
+			throw new IllegalStateException("Submit worker returned mismatched subtask details");
+		}
+		List<SubmissionSubtaskResult> results = new ArrayList<>(values.size());
+		for (int index = 0; index < values.size(); index++) {
+			JsonNode value = values.get(index);
+			if (!value.isObject()) {
+				throw new IllegalStateException("Submit worker returned invalid subtask details");
+			}
+			JsonNode verdict = value.get("verdict");
+			JsonNode passed = value.get("passed");
+			JsonNode failedCase = value.get("failedCase");
+			JsonNode message = value.get("message");
+			if (verdict == null || !verdict.isTextual() || passed == null || !passed.isBoolean()
+					|| passed.booleanValue() != subtasks.get(index)
+					|| (failedCase != null && !failedCase.isNull()
+							&& (!failedCase.canConvertToInt() || failedCase.intValue() <= 0))
+					|| (message != null && !message.isNull() && !message.isTextual())) {
+				throw new IllegalStateException("Submit worker returned invalid subtask details");
+			}
+			Integer caseNumber = failedCase == null || failedCase.isNull() ? null : failedCase.intValue();
+			String diagnostic = message == null || message.isNull() ? "" : message.textValue();
+			results
+				.add(new SubmissionSubtaskResult(passed.booleanValue(), verdict.textValue(), caseNumber, diagnostic));
+		}
+		return List.copyOf(results);
+	}
+
+	private static String overallVerdict(List<SubmissionSubtaskResult> subtasks, boolean passed) {
+		if (passed) {
+			return "ACCEPTED";
+		}
+		return subtasks.stream()
+			.filter(subtask -> !subtask.passed())
+			.map(SubmissionSubtaskResult::verdict)
+			.findFirst()
+			.orElse("WRONG_ANSWER");
+	}
+
+	private static SubmissionState submissionState(String verdict) {
+		return switch (verdict) {
+			case "ACCEPTED" -> SubmissionState.ACCEPTED;
+			case "TIME_LIMIT_EXCEEDED" -> SubmissionState.TIME_LIMITE_EXCEEDED;
+			case "MEMORY_LIMIT_EXCEEDED" -> SubmissionState.MEMORY_EXCEEDED;
+			case "COMPILATION_ERROR" -> SubmissionState.COMPILATION_ERROR;
+			case "RUNTIME_ERROR" -> SubmissionState.RUNTIME_ERROR;
+			case "OUTPUT_LIMIT_EXCEEDED" -> SubmissionState.OUTPUT_LIMIT_EXCEEDED;
+			case "WRONG_ANSWER" -> SubmissionState.WA;
+			default -> throw new IllegalStateException("Submit worker returned unknown verdict: " + verdict);
+		};
+	}
+
+	public record SubmissionSubtaskResult(boolean passed, String verdict, Integer failedCase, String message) {
+	}
+
 	public record SubmitResponse(List<Boolean> subtasks, boolean passed, long submissionId, Boolean codeReviewPassed,
-			String codeReviewError) {
+			String codeReviewError, String verdict, List<SubmissionSubtaskResult> subtaskResults) {
 		public SubmitResponse {
 			subtasks = List.copyOf(subtasks);
+			subtaskResults = List.copyOf(subtaskResults);
 		}
 	}
 
@@ -248,8 +322,7 @@ public final class SubmitController {
 		long total = SandboxRequests.COMPILE_GRACE_MS;
 		for (JsonNode subtask : payload.path("subtasks")) {
 			long timeout = SubmissionTimeouts.resolveRequestedTimeout(requestTimeout(subtask), defaultTimeout);
-			int cases = Math.max(1, subtask.path("cases").size());
-			total += timeout * cases;
+			total += timeout;
 		}
 		return SandboxRequests.bounded(total);
 	}

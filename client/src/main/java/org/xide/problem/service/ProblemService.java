@@ -5,6 +5,7 @@ import java.beans.PropertyChangeSupport;
 import java.util.List;
 
 import org.xide.problem.dto.ProblemDTO;
+import org.xide.problem.dto.SubmissionDTO;
 
 /**
  * Holds the lightweight problem list received over the WebSocket and notifies listeners
@@ -19,11 +20,17 @@ public final class ProblemService {
 
 	private static volatile List<ProblemDTO> problems = List.of();
 
+	private static volatile List<SubmissionDTO> submissions = List.of();
+
 	private ProblemService() {
 	}
 
 	public static List<ProblemDTO> getProblems() {
 		return problems;
+	}
+
+	public static List<SubmissionDTO> getSubmissions() {
+		return submissions;
 	}
 
 	public static synchronized void setProblems(List<ProblemDTO> newProblems) {
@@ -35,8 +42,15 @@ public final class ProblemService {
 		SUPPORT.firePropertyChange("problems", previous, problems);
 	}
 
+	public static synchronized void setSubmissions(List<SubmissionDTO> newSubmissions) {
+		List<SubmissionDTO> previous = submissions;
+		submissions = newSubmissions == null ? List.of() : List.copyOf(newSubmissions);
+		SUPPORT.firePropertyChange("submissions", previous, submissions);
+	}
+
 	public static void clear() {
 		setProblems(List.of());
+		setSubmissions(List.of());
 	}
 
 	public static void addListener(PropertyChangeListener listener) {

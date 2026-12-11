@@ -52,7 +52,7 @@ public final class XEditor extends JPanel implements AutoCloseable {
 
 	private final transient Tree tree;
 
-	private final SourceEditorPane sourceEditor = new SourceEditorPane();
+	private final SourceEditorPane sourceEditor;
 
 	private final transient EditorConsole console = new EditorConsole();
 
@@ -90,12 +90,16 @@ public final class XEditor extends JPanel implements AutoCloseable {
 			}
 			folder = null;
 			tree = null;
+			sourceEditor = new SourceEditorPane();
 			add(new JLabel("The temporary workspace could not be initialized."), BorderLayout.CENTER);
 			updateActionStates();
 			return;
 		}
 		folder = createdFolder;
 		tree = createdTree;
+		sourceEditor = new SourceEditorPane(tree::createNewFile, tree::createNewDirectory,
+				() -> appendError("Opening another workspace is unavailable during an exam."));
+		sourceEditor.addSelectedTabListener(ignored -> updateActionStates());
 
 		JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
 		split.setLeftComponent(new JScrollPane(tree));
