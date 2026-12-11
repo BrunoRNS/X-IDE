@@ -80,24 +80,7 @@ The CD workflow publishes the client as `ghcr.io/brunorns/xide-client` and
 
 ## Architecture
 
-```mermaid
-graph TB
-    Client[Browser / Swing Client]
-    Nginx[Nginx TLS 1.3<br/>Port 8443]
-    Javalin[Javalin + Thymeleaf<br/>Port 8081]
-    Tyrus[Tyrus WebSocket<br/>Port 8082]
-    MySQL[(MySQL 8.4<br/>Port 3306)]
-    Ollama[Ollama<br/>Port 11434]
-    Classroom[Classroom Files<br/>Ports 8083-8102]
-
-    Client -->|HTTPS + WSS| Nginx
-    Nginx -->|/ → HTTP| Javalin
-    Nginx -->|/ws/ → WS| Tyrus
-    Nginx -->|/classroom/ → HTTP| Classroom
-    Javalin --> MySQL
-    Tyrus --> MySQL
-    Javalin -.-> Ollama
-```
+![X-IDE architecture: from student code to isolated execution](docs/images/xide-como-funciona.png)
 
 | Component | Technology | Port |
 | ----------- | ------------ | ------ |
