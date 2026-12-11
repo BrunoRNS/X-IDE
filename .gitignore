@@ -7,9 +7,11 @@ deploy/certs/
 .env
 *.log
 uploads/*
+data/submissions/
 .settings/*
 .classpath
 .project
 dist/
 __pycache__/
 *.pyc
+.vscode/

@@ -6,12 +6,17 @@ This bundle runs the complete X-IDE stack with Docker:
   running on Java 17
 - `mysql`: application database
 - `server-ai`: Ollama with `MODEL_NAME` pulled at startup
+- `submit`: isolated worker for untrusted code execution (test, debug, submit)
 
 ## Requirements
 
 - Docker Engine or Docker Desktop with Compose v2.
 - Network access on first run to download the configured Ollama model.
-- About 4 GB of RAM (Ollama model, MySQL and the server).
+- About 4 GB of RAM (Ollama model, MySQL, the server, and the submit worker).
+- The submit worker requires `NET_ADMIN` and `SYS_ADMIN` capabilities, and
+  `seccomp=unconfined` / `apparmor=unconfined` security options (configured in
+  `compose.full.yaml`). No `sudo` is needed on the host: the capabilities are
+  granted to the container by Docker.
 
 ## Start
 
@@ -19,13 +24,17 @@ This bundle runs the complete X-IDE stack with Docker:
 bash run.sh
 ```
 
-On Windows, use `run.cmd` or `run.ps1`. The launcher loads the image archive that
-matches your Docker architecture, copies `.env.example` to `.env` on first run, and
-starts the stack.
+On Windows, use `run.cmd` or `run.ps1`. The launcher pulls the images from the
+registry, copies `.env.example` to `.env` on first run, and starts the stack.
 
 Edit `.env` before the first start to replace `DB_PASSWORD` and
 `DB_ROOT_PASSWORD`. `BIND_ADDRESS=0.0.0.0` allows students on the LAN to connect;
-use `127.0.0.1` to keep the stack local.
+use `127.0.0.1` to keep the stack local. The submit worker requires
+`SUBMIT_WORKER_TOKEN` to match the server (already configured in `.env.example`).
+
+The submit worker runs with no published ports and connects outbound to the
+main server at `wss://full-server:8443/ws/submit`. It executes student code in
+`nsjail` sandboxes with resource limits and a strict egress firewall.
 
 Open `https://localhost:8443/` (or `https://<LAN-IP>:8443/`). The certificate is
 self-signed; verify the SHA-256 fingerprint printed by
@@ -33,11 +42,14 @@ self-signed; verify the SHA-256 fingerprint printed by
 
 ## Images
 
-- `image-server-linux-amd64.tar` / `image-server-linux-arm64.tar`
-- `image-ai-linux-amd64.tar` / `image-ai-linux-arm64.tar`
-- `image-database-linux-amd64.tar` / `image-database-linux-arm64.tar`
+The launcher pulls these images from the registry on first run:
 
-Load an archive manually with `docker load -i <archive>`.
+- `${XIDE_SERVER_IMAGE:-luisotavio13/xide:latest}`
+- `${XIDE_SUBMIT_IMAGE:-luisotavio13/xide-submit:latest}`
+- `${XIDE_AI_IMAGE:-ollama/ollama:latest}`
+- `${XIDE_DB_IMAGE:-mysql:8.4}`
+
+Override them in `.env` to use your own registry.
 
 ## Stop
 

@@ -120,8 +120,7 @@ When `make run-server` completes, you have three containers running:
 |-------|----------|
 | `make configure` says `.env` exists | Delete `.env` and re-run, or edit manually |
 | Port 8443 already in use | Change `HTTPS_PORT` in `.env` |
+| Port 3306 already in use | Change `DB_PORT` in `.env` (for example to `3307`); the container keeps using 3306 internally |
 | Can't connect from LAN device | Ensure `BIND_ADDRESS=0.0.0.0` and firewall allows port 8443 |
 | Certificate fingerprint mismatch | Delete `tls_certs` volume: `docker volume rm xide_tls_certs` |
-| MySQL connection failed | Verify `DB_PASSWORD` matches in `.env` |
-
-See [Troubleshooting Guide](../guides/troubleshooting.md) for more issues.
+| MySQL connection failed | Verify `DB_PASSWORD` matches in `.env` and that `DB_PORT` matches the published port |

@@ -46,9 +46,12 @@ public class WebSocketClient {
 
 	private final Session session;
 
+	private final URI uri;
+
 	private final Map<String, LinkedBlockingQueue<SocketMessage>> responses = new ConcurrentHashMap<>();
 
 	private WebSocketClient(URI uri) throws IOException, DeploymentException, GeneralSecurityException {
+		this.uri = uri;
 		List<Object> controllers = WebSocketScanner.scan(Main.class.getPackageName());
 		controllers.forEach(router::register);
 		clientManager = ClientManager.createClient();
@@ -69,6 +72,20 @@ public class WebSocketClient {
 
 	private void recordResponse(SocketMessage message) {
 		responses.computeIfAbsent(message.route(), route -> new LinkedBlockingQueue<>()).add(message);
+	}
+
+	/**
+	 * HTTP(S) base URI of the same server, derived from the WebSocket endpoint. The
+	 * secure WebSocket maps to HTTPS and the plain one to HTTP.
+	 * @return base URI without a trailing slash
+	 */
+	public URI getHttpBaseUri() {
+		String scheme = "wss".equalsIgnoreCase(uri.getScheme()) ? "https" : "http";
+		int port = uri.getPort();
+		if (port < 0) {
+			port = "https".equals(scheme) ? 443 : 80;
+		}
+		return URI.create(scheme + "://" + uri.getHost() + ":" + port);
 	}
 
 	/** Returns the connected client, or throws when it has not connected yet. */

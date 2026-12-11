@@ -63,7 +63,7 @@ graph TB
 
 #### TOFU Pinning (Desktop Client)
 
-```
+```text
 First Connection:
 1. Client receives server certificate
 2. SHA-256 fingerprint calculated
@@ -87,12 +87,54 @@ export XIDE_TLS_FINGERPRINT="a1:b2:c3:d4:e5:f6:..."
 java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ```
 
+`XIDE_TLS_FINGERPRINT` does not override an existing pin; it only applies when the
+endpoint has no stored pin yet.
+
+#### Regenerated certificates
+
+If the server certificate changes, clients that already pinned the old certificate
+refuse the connection with `SSL handshake has failed`. This is expected TOFU behavior,
+not a server failure. Verify the new fingerprint printed by the server at startup, then
+remove the affected `host:port` entry from
+`~/.xide/trusted-certificates.properties` (or delete the file) and reconnect to store
+the new pin. See [TLS certificate pin
+mismatch](../makefile.md#tls-certificate-pin-mismatch) for the recovery steps.
+
+## Submit Worker Isolation
+
+Untrusted code never runs inside the main server container. The `submit` container:
+
+- connects outbound only and publishes no ports;
+- authenticates with a ping/pong and pins the worker source address for the lifetime of the
+  server JVM, rejecting any other address until the process restarts;
+- **requires** `SUBMIT_WORKER_TOKEN` in the handshake; an unset token rejects the worker
+  unless `SUBMIT_ALLOW_UNTOKENED_WORKER=true` is set explicitly for local development;
+- pins the main server certificate by SHA-256 and disables redirects;
+- allows only `SUBMIT_SERVER_IP:SUBMIT_SERVER_PORT` and Docker DNS through its firewall;
+- runs each program in `nsjail` as UID/GID 65534 with no external network, a read-only
+  host root, bounded CPU/memory/processes/file size, and capped output;
+- clears the environment of every launched process: neither the worker token nor TLS
+  material reaches the sandbox.
+
+The sandbox user is explicitly dropped before the server allow rule, so a debuggee that
+shares the container network namespace can reach only its loopback DAP port. Debug adapters
+are started by SIMPLE-IDE rather than by the worker's `nsjail` wrapper, so debug isolation
+relies on the container firewall and on the read-only mount profile. In production keep
+`SUBMIT_REQUIRE_NSJAIL=true`; without nsjail the worker refuses to execute.
+
+Java debugging depends on a JDT language server available through the SIMPLE-IDE
+`LanguageServers` API. The image installs the server and its `java-debug` bundle at build
+time and runs them on JDK 21, which that bundle requires. Every debug start is bounded: if
+the adapter does not launch the program in time (for example because the code does not
+compile), the session ends with a clear terminal `error` event instead of blocking the
+worker's execution queue.
+
 ## Known Limitations
 
 ### Critical Limitations
 
 | Limitation | Impact | Mitigation |
-|------------|--------|------------|
+| ------------ | -------- | ------------ |
 | Plain text passwords | Database compromise exposes all credentials | Use only in trusted LAN; plan for bcrypt/Argon2 migration |
 | No rate limiting | Brute force attacks possible | Deploy behind firewall with rate limiting |
 | No audit logging | No trail of security events | Add audit logging to authentication endpoints |
@@ -103,7 +145,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ### Architecture Limitations
 
 | Limitation | Description |
-|------------|-------------|
+| ------------ | ------------- |
 | Self-signed certificates | No CA validation; vulnerable to MITM if first connection intercepted |
 | In-memory session store | Sessions lost on restart; no distributed session support |
 | No CSP for dynamic content | Thymeleaf templates may allow XSS if not careful |
@@ -114,6 +156,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ### For Production Classroom Use
 
 1. **Password Hashing**
+
    ```java
    // Add to UserRepository or authentication service
    PasswordEncoder encoder = new BCryptPasswordEncoder(12);
@@ -122,6 +165,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
    ```
 
 2. **Rate Limiting**
+
    ```java
    // Add to Javalin configuration
    app.before(ctx -> {
@@ -133,6 +177,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
    ```
 
 3. **Session Management**
+
    ```java
    // Add session expiry
    @WebSocketRoute("/auth/login")
@@ -143,6 +188,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
    ```
 
 4. **Database TLS**
+
    ```yaml
    # In compose.yaml
    mysql:
@@ -151,12 +197,14 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
    ```
 
 5. **Content Security Policy**
+
    ```nginx
    # In nginx.conf
    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';";
    ```
 
 6. **Audit Logging**
+
    ```java
    // Log security events
    auditLog.info("AUTH_SUCCESS user={} ip={}", userId, clientIp);
@@ -166,6 +214,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ### Network Hardening
 
 1. **Firewall Rules**
+
    ```bash
    # Allow only classroom subnet
    iptables -A INPUT -s 192.168.1.0/24 -p tcp --dport 8443 -j ACCEPT
@@ -181,6 +230,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
    - Block inter-student communication if not needed
 
 3. **Docker Network Security**
+
    ```yaml
    # In compose.yaml
    networks:
@@ -195,7 +245,7 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ### Assets to Protect
 
 | Asset | Value | Threats |
-|-------|-------|---------|
+| ------- | ------- | --------- |
 | Student credentials | High | Database theft, MITM, brute force |
 | Submitted code | Medium | Unauthorized access, modification |
 | Classroom materials | Low | Unauthorized distribution |
@@ -204,16 +254,16 @@ java -jar client.jar --endpoint wss://server:8443/ws/socket /route
 ### Attack Vectors
 
 | Vector | Likelihood | Impact | Current Mitigation |
-|--------|------------|--------|-------------------|
+| -------- | ------------ | -------- | ------------------- |
 | MITM on first TLS connection | Medium | High | TOFU pinning, fingerprint verification |
 | Credential stuffing | High | High | None (planned: rate limiting, hashing) |
 | Database exposure | Low | High | Private network, no published ports |
-| Container escape | Low | Critical | Non-root user, read-only filesystem |
+| Container escape | Low | Critical | Submit worker runs as root for namespace setup; untrusted code runs as UID 65534 inside nsjail with a read-only root, and egress is firewalled |
 | XSS via classroom files | Medium | Medium | Static files only, no execution |
 
 ### Trust Boundaries
 
-```
+```text
 Trusted Zone (Instructor Network):
 - Docker host
 - Instructor browser

@@ -5,17 +5,16 @@ Welcome to the X-IDE documentation. This project is a Java 17 Maven multi-module
 ## Quick Navigation
 
 | Section | Description |
-|---------|-------------|
+| --------- | ------------- |
 | [Getting Started](getting-started/index.md) | Quick setup and first run |
 | [Architecture](architecture/overview.md) | System architecture and design |
 | [Configuration](reference/configuration.md) | Environment variables and settings |
 | [Commands](reference/commands.md) | All Makefile commands |
 | [WebSocket Protocol](reference/websocket-protocol.md) | SocketMessage format and routes |
-| [Development and Contributing](development.md) | Project patterns, local workflow, and pull requests |
-| [Testing](development/testing.md) | Testing strategies and patterns |
-| [Packaging](development/packaging.md) | Building release bundles |
+| [Submit Worker](submit/README.md) | Sandboxed execution, JSON examples and Python/Java clients |
+| [Development and Contributing](development.md) | Project patterns, local workflow, testing and packaging |
 | [Security](guides/security.md) | TLS, authentication, and limitations |
-| [Troubleshooting](guides/troubleshooting.md) | Common issues and solutions |
+| [Testing Client](testing/client.md) | How to run simulated test Ogro |
 
 ## Project Overview
 
@@ -27,15 +26,16 @@ X-IDE is a classroom IDE platform consisting of:
 - **Database** — MySQL 8.4 for persistent storage
 - **AI Integration** — Optional Ollama for model-backed features
 - **Reverse Proxy** — Nginx with TLS 1.3 termination
+- **Submit Worker** — Isolated sandbox that executes submitted code on requests forwarded by the server
 
-All components run in a single Docker/Podman Compose stack.
+The server, database, AI service and worker run in a Docker/Podman Compose stack; the worker
+is also available as a standalone bundle that connects to a remote server.
 
 ## Quick Links
 
 - [Repository](https://github.com/BrunoRNS/X-IDE)
 - [Issue Tracker](https://github.com/BrunoRNS/X-IDE/issues)
-- [Changelog](CHANGELOG.md)
-- [License](LICENSE)
+- [License](../LICENSE)
 
 ## Contributing
 

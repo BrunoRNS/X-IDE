@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.xide.protocol.SocketMessage;
 import org.xide.protocol.SocketMessageCodec;
+import org.xide.sockets.annotations.SocketBody;
 import org.xide.sockets.annotations.SocketParam;
 import org.xide.sockets.annotations.WebSocketController;
 import org.xide.sockets.annotations.WebSocketRoute;
@@ -86,6 +87,26 @@ public class WebSocketRouterTest {
 	}
 
 	@Test
+	void bindsWholePayloadToAnnotatedDtoParameter() {
+		WebSocketRouter router = new WebSocketRouter();
+		router.register(new BodyController());
+
+		JsonNode payload = SocketMessageCodec.toJsonNode(new BodyDto("ada", 3));
+		Optional<SocketMessage> response = router.dispatch(new SocketMessage("/body", payload));
+
+		assertEquals(Optional.of(SocketMessage.textResponse("/body", "ada:3")), response);
+	}
+
+	@Test
+	void rejectsRequestWithoutAPayloadForABodyParameter() {
+		WebSocketRouter router = new WebSocketRouter();
+		router.register(new BodyController());
+
+		assertThatThrownBy(() -> router.dispatch(new SocketMessage("/body", null)))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	void rejectsRoutesWithUnresolvableParameters() {
 		WebSocketRouter router = new WebSocketRouter();
 
@@ -139,6 +160,22 @@ public class WebSocketRouterTest {
 	}
 
 	/**
+	 * Test controller binding the whole payload to a DTO parameter.
+	 *
+	 * @since v1.0.0
+	 * @author LuisOtavio13
+	 */
+	@WebSocketController
+	public static final class BodyController {
+
+		@WebSocketRoute("/body")
+		public String body(@SocketBody BodyDto body) {
+			return body.name() + ":" + body.attempts();
+		}
+
+	}
+
+	/**
 	 * Test controller with an unsupported parameter type to check registration failure.
 	 *
 	 * @since v1.0.0
@@ -181,7 +218,7 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ResultDto(String status) {
+	public record ResultDto(String status) {
 	}
 
 	/**
@@ -190,7 +227,16 @@ public class WebSocketRouterTest {
 	 * @since v1.0.0
 	 * @author LuisOtavio13
 	 */
-	private record ParamsDto(String name, int attempts) {
+	public record ParamsDto(String name, int attempts) {
+	}
+
+	/**
+	 * Simple DTO fixture for whole-payload binding tests.
+	 *
+	 * @since v1.0.0
+	 * @author LuisOtavio13
+	 */
+	public record BodyDto(String name, int attempts) {
 	}
 
 }

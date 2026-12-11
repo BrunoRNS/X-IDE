@@ -1,4 +1,5 @@
-# Full X-IDE stack: HTTP site + WebSocket server, MySQL and Ollama.
+# Full X-IDE stack: HTTP site + WebSocket server, MySQL, Ollama and the isolated
+# submit worker. The worker has no published ports and joins a dedicated network.
 services:
   full-server:
     image: ${XIDE_SERVER_IMAGE:-luisotavio13/xide:latest}
@@ -9,13 +10,22 @@ services:
       TLS_HOST: ${TLS_HOST:-localhost}
       TLS_HOST_AUTO: ${TLS_HOST_AUTO:-}
       HTTPS_PORT: ${HTTPS_PORT:-8443}
+      CLASSROOM_PORT_RANGE: ${CLASSROOM_PORT_RANGE:-8083-8102}
+      DEV_MODE: ${DEV_MODE:-0}
       DB_HOST: mysql
       DB_PORT: "3306"
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      IA_HOST: ${IA_HOST:-http://server-ai:11434}
+      IA_MODEL: ${IA_MODEL:-${MODEL_NAME:-qwen2.5-coder:3b}}
+      SUBMISSION_DIR: /opt/xide/submissions
+      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
+      SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
     networks:
-     - xide-network
+      xide-network: {}
+      submit-network:
+        ipv4_address: ${SUBMIT_SERVER_IP:-172.20.0.10}
     depends_on:
       mysql:
         condition: service_healthy
@@ -28,6 +38,7 @@ services:
     volumes:
       - tls_certs:/etc/nginx/certs
       - uploads_data:/opt/xide/uploads
+      - submission_data:/opt/xide/submissions
 
   mysql:
     image: ${XIDE_DB_IMAGE:-mysql:8.4}
@@ -43,9 +54,11 @@ services:
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+      timeout: 10s
+      retries: 30
+      # First-run initialization took ~80s on the reference machine; allow up to
+      # 10x slower hardware (~15 min) plus 5 min of retries before failing.
+      start_period: 900s
     networks:
       - xide-network
 
@@ -68,11 +81,64 @@ services:
     networks:
       - xide-network
 
+  submit:
+    image: ${XIDE_SUBMIT_IMAGE:-luisotavio13/xide-submit:latest}
+    restart: unless-stopped
+    environment:
+      SUBMIT_SERVER_URL: ${SUBMIT_SERVER_URL:-wss://full-server:8443/ws/submit}
+      SUBMIT_SERVER_IP: ${SUBMIT_SERVER_IP:-172.20.0.10}
+      SUBMIT_SERVER_PORT: ${SUBMIT_SERVER_PORT:-8443}
+      SUBMIT_WORKER_TOKEN: ${SUBMIT_WORKER_TOKEN:?Set SUBMIT_WORKER_TOKEN in .env}
+      SUBMIT_ALLOW_UNTOKENED_WORKER: ${SUBMIT_ALLOW_UNTOKENED_WORKER:-false}
+      SUBMIT_TLS_CERT: /etc/nginx/certs/server.crt
+      SUBMIT_TLS_FINGERPRINT: ${SUBMIT_TLS_FINGERPRINT:-}
+      SUBMIT_WORKSPACE: /var/lib/xide/submit
+      SUBMIT_QUEUE_CAPACITY: ${SUBMIT_QUEUE_CAPACITY:-64}
+      SUBMIT_MEMORY_MB: ${SUBMIT_MEMORY_MB:-256}
+      SUBMIT_DEFAULT_TIMEOUT_MS: ${SUBMIT_DEFAULT_TIMEOUT_MS:-5000}
+      SUBMIT_MAX_TIMEOUT_MS: ${SUBMIT_MAX_TIMEOUT_MS:-60000}
+      SUBMIT_COMPILE_TIMEOUT_MS: ${SUBMIT_COMPILE_TIMEOUT_MS:-30000}
+      SUBMIT_DEBUG_TIMEOUT_MS: ${SUBMIT_DEBUG_TIMEOUT_MS:-120000}
+      SUBMIT_MAX_OUTPUT_BYTES: ${SUBMIT_MAX_OUTPUT_BYTES:-1048576}
+      SUBMIT_REQUIRE_NSJAIL: ${SUBMIT_REQUIRE_NSJAIL:-true}
+      SUBMIT_DEBUG_ENABLED: ${SUBMIT_DEBUG_ENABLED:-true}
+      SUBMIT_VALIDATE_TOOLCHAINS: ${SUBMIT_VALIDATE_TOOLCHAINS:-true}
+      SUBMIT_FIREWALL_ENABLED: ${SUBMIT_FIREWALL_ENABLED:-true}
+      SUBMIT_DNS_IP: ${SUBMIT_DNS_IP:-127.0.0.11}
+      SUBMIT_DNS_PORT: ${SUBMIT_DNS_PORT:-53}
+    volumes:
+      - tls_certs:/etc/nginx/certs:ro
+      - submit_workspace:/var/lib/xide/submit
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    depends_on:
+      - full-server
+    healthcheck:
+      test: ["CMD", "java", "-jar", "/opt/xide/submit-all.jar", "--check-toolchains"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 30s
+    networks:
+      - submit-network
+
 volumes:
   mysql_data:
   ollama_data:
   tls_certs:
   uploads_data:
+  submission_data:
+  submit_workspace:
 networks:
   xide-network:
     external: true
+  submit-network:
+    # Change together with SUBMIT_SERVER_IP when this subnet overlaps another
+    # Docker network or the host LAN.
+    ipam:
+      config:
+        - subnet: ${SUBMIT_NETWORK_SUBNET:-172.20.0.0/24}

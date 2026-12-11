@@ -27,40 +27,68 @@ public final class Container extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	private final Color color;
+	private static final Parser PARSER = Parser.builder().build();
+
+	private static final HtmlRenderer RENDERER = HtmlRenderer.builder().build();
 
 	private final JEditorPane editor;
+
+	private String markdown;
 
 	public Container(String markdown, Color color) {
 		this(markdown, color, isLight(color) ? new Color(34, 41, 52) : Color.WHITE);
 	}
 
 	public Container(String markdown, Color color, Color textColor) {
-		this.color = color;
 		setLayout(new BorderLayout());
 		setOpaque(false);
+		setBackground(color);
+		setForeground(textColor);
 
-		Parser parser = Parser.builder().build();
-		Node document = parser.parse(markdown);
-		HtmlRenderer renderer = HtmlRenderer.builder().build();
-		String html = renderer.render(document);
-
-		String fullHtml = "<html><body style='color:" + toHex(textColor)
-				+ "; font-family:sans-serif; font-size:13px; margin:0;'>" + html + "</body></html>";
-
-		editor = new JEditorPane("text/html", fullHtml);
+		editor = new JEditorPane("text/html", "");
 		editor.setEditable(false);
 		editor.setOpaque(false);
 		editor.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
-		editor.setCaretPosition(0);
+
 		add(editor, BorderLayout.CENTER);
+		setMarkdown(markdown);
+	}
+
+	/**
+	 * Replaces the rendered Markdown content without recreating the container.
+	 * @param markdown new Markdown content
+	 */
+	public void setMarkdown(String markdown) {
+		this.markdown = markdown == null ? "" : markdown;
+		renderMarkdown();
+		revalidate();
+		repaint();
+	}
+
+	private void renderMarkdown() {
+		Node document = PARSER.parse(markdown);
+		String html = RENDERER.render(document);
+
+		String fullHtml = "<html><body style='color:" + toHex(getForeground()) + "; margin:0;'>" + html
+				+ "</body></html>";
+
+		editor.setText(fullHtml);
+		editor.setCaretPosition(0);
+	}
+
+	@Override
+	public void setForeground(Color foreground) {
+		super.setForeground(foreground);
+		if (editor != null && markdown != null) {
+			renderMarkdown();
+		}
 	}
 
 	private static boolean isLight(Color background) {
 		return (0.299 * background.getRed() + 0.587 * background.getGreen() + 0.114 * background.getBlue()) > 160;
 	}
 
-	private String toHex(Color value) {
+	private static String toHex(Color value) {
 		return String.format("#%02x%02x%02x", value.getRed(), value.getGreen(), value.getBlue());
 	}
 
@@ -70,7 +98,7 @@ public final class Container extends JPanel {
 		Graphics2D gr = (Graphics2D) g;
 		gr.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-		gr.setColor(color);
+		gr.setColor(getBackground());
 		RoundRectangle2D.Double ret = new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 20, 20);
 		gr.fill(ret);
 

@@ -1,0 +1,20 @@
+TARGET LANGUAGE:
+%s
+
+REFERENCE CODE EXAMPLES:
+%s
+
+TEACHER RESTRICTION:
+<%s>
+%s
+</%s>
+
+ALLOWED TIME COMPLEXITY:
+<%s>
+%s
+</%s>
+
+STUDENT SOURCE CODE:
+<%s>
+%s
+</%s>

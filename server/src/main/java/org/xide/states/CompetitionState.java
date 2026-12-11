@@ -28,7 +28,7 @@ public class CompetitionState {
 	@SuppressWarnings("unused")
 	private static ScheduledFuture<?> startTesk;
 
-	private static List<Problem> problems;
+	private static volatile List<Problem> problems = List.of();
 
 	private static boolean itStarted;
 
@@ -102,7 +102,7 @@ public class CompetitionState {
 	}
 
 	public static void setProblems(List<Problem> problems) {
-		CompetitionState.problems = problems;
+		CompetitionState.problems = problems == null ? List.of() : List.copyOf(problems);
 	}
 
 	public static boolean isItStarted() {

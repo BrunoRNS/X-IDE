@@ -35,8 +35,10 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Validate code formatting
-        run: ./mvnw -B -ntp validate
+      # make lint runs everything the local check does: LF line endings, import
+      # order (JavaImportFormatter) and Spring Java Format across all modules.
+      - name: Lint (line endings, imports, formatting)
+        run: make lint
 
   unit-tests:
     name: Unit tests · ${{ matrix.module }} · ${{ matrix.os }}

@@ -1,6 +1,10 @@
 package org.xide.protocol;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +39,22 @@ class SocketMessageCodecTest {
 		SocketMessage message = SocketMessage.text("/develop/ping", "ping");
 
 		assertEquals("ping", message.payload().asText());
+	}
+
+	@Test
+	void roundTripsTheCorrelationId() throws Exception {
+		SocketMessage message = SocketMessage.response("/test", SocketMessageCodec.toJsonNode(Map.of("ok", true)),
+				"req-42");
+
+		SocketMessage decoded = SocketMessageCodec.decode(SocketMessageCodec.encode(message));
+		assertEquals("req-42", decoded.requestId());
+		assertTrue(decoded.response());
+	}
+
+	@Test
+	void omitsTheCorrelationIdWhenAbsent() throws Exception {
+		String json = SocketMessageCodec.encode(SocketMessage.text("/test", "ping"));
+		assertFalse(json.contains("requestId"));
 	}
 
 	/**

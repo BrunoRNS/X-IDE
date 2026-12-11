@@ -148,9 +148,7 @@ function fillLanguageLimitRows(limits) {
 
         const row = container.lastElementChild;
         row.querySelector('select').value = languageLabel(limit.lang);
-        row.querySelector('[name="langLimits[time]"]').value = String(
-            Number(limit.timeMs) / 1000
-        );
+        row.querySelector('[name="langLimits[time]"]').value = String(Number(limit.timeMs));
     });
 
     if (limits.length === 0) addLangLimit(true);

@@ -27,10 +27,10 @@ graph LR
 ```
 
 | Directory | Responsibility | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | `common/` | Shared `SocketMessage` protocol, codec, WebSocket annotations, router, and scanner | Nothing internal |
 | `server/` | Javalin HTTP site, Tyrus WebSocket server, JDBC repositories, competition state | `common` |
-| `client/` | Swing desktop client, Tyrus client, TLS pinning, UI frames | `common` |
+| `client/` | Swing desktop client, exam editor, Tyrus client, TLS pinning, UI frames | `common` |
 | `infra/` | Docker, Compose, Nginx, release templates | — |
 | `scripts/` | Import formatter and release helpers | — |
 | `docs/` | Documentation | — |
@@ -39,7 +39,7 @@ Rules to preserve:
 
 - Shared protocol types and routing annotations belong in `common`. Never duplicate `SocketMessage` or hand-roll a competing JSON frame format in `server` or `client`.
 - `common` must not import from `server` or `client`. Tests in `common` mirror production endpoints locally instead of depending on those modules.
-- New server-side behavior goes under `server/src/main/java/org/xide/` in the matching package (`http`, `models`, `repository`, `sockets`, `states`, `utils`); new client behavior goes under `client/src/main/java/org/xide/` (`actions`, `client`, `config`, `controller`, `frame`, `ui`).
+- New server-side behavior goes under `server/src/main/java/org/xide/` in the matching package (`http`, `models`, `repository`, `sockets`, `states`, `utils`); new client behavior goes under `client/src/main/java/org/xide/` (`actions`, `client`, `config`, `controller`, `editor`, `frame`, `problem`, `ui`, `utils`).
 - Keep SQL in `server/src/main/resources/sql/` and load it with `SqlUtil.readSqlToString(...)` rather than embedding large queries in Java.
 
 For the deployment-level view, see [Architecture Overview](architecture/overview.md).
@@ -65,7 +65,8 @@ WebSocket routes are discovered, not hard-coded in a switch statement:
 - `@WebSocketController` marks a class. It must have a **public no-argument constructor** because the scanner instantiates it through reflection.
 - `@WebSocketRoute("/some/path")` marks a public handler method. The path must be absolute. Set `protectedRoute = true` when a logged-in session is required.
 - `@SocketParam("field")` binds a named field of the message payload to a method parameter.
-- Handler parameters may only be `SocketMessage`, `jakarta.websocket.Session`, or a parameter annotated with `@SocketParam`.
+- `@SocketBody` binds the whole message payload to a DTO parameter; Jackson deserializes the JSON into the declared type (records work).
+- Handler parameters may only be `SocketMessage`, `jakarta.websocket.Session`, or a parameter annotated with `@SocketParam` or `@SocketBody`.
 - `WebSocketScanner` uses ClassGraph to find controllers in the `org.xide` package and registers them in deterministic class-name order. `WebSocketRouter` rejects duplicate routes.
 - `SocketMessageCodec.decode(...)` and `encode(...)` are the only supported ways to translate frames.
 - The router wraps a non-null handler result with `SocketMessage.response(request.route(), ...)`. Returning `null` or `void` means "no reply"; use a push message instead when you need to notify clients.
@@ -78,17 +79,29 @@ A minimal server controller looks like this:
 @WebSocketController
 public final class ExampleSocketController {
 
-	@WebSocketRoute("/develop/ping")
-	public String ping(SocketMessage request) {
-		return SocketMessage.PONG;
-	}
+    @WebSocketRoute("/develop/ping")
+    public String ping(SocketMessage request) {
+        return SocketMessage.PONG;
+    }
 
-	@WebSocketRoute("/example/echo", protectedRoute = true)
-	public String echo(@SocketParam("message") String message) {
-		return message;
-	}
+    @WebSocketRoute("/example/echo", protectedRoute = true)
+    public String echo(@SocketParam("message") String message) {
+        return message;
+    }
+
+    @WebSocketRoute("/example/dto")
+    public EchoRequest echoDto(@SocketBody EchoRequest request) {
+        return request;
+    }
+}
+
+public record EchoRequest(String message) {
 }
 ```
+
+To receive a DTO, annotate the parameter with `@SocketBody`: the router converts the
+whole JSON payload to the declared type with Jackson, so records and generic collections
+are supported. A missing or `null` payload fails the request with an error response.
 
 The wire format is the record `SocketMessage(String route, JsonNode payload, boolean response)`. Use its factories (`text`, `response`, `textResponse`) and `SocketMessageCodec.toJsonNode(...)` for payloads. Do not add `type`, `messageId`, or `timestamp` fields: the protocol reference page predates the current record.
 
@@ -104,6 +117,9 @@ Live state is held in dedicated classes such as `ClientSessions` (sessions, logi
 
 - `WebSocketClient` is a singleton; obtain it with `getInstance()` or `getInstance(uri)`.
 - UI actions live in `actions/` (for example `Login`), route handlers in `controller/`, windows in `frame/`, and reusable components in `ui/`.
+- The exam editor lives in `editor/`. `XEditor` is the composition root; `editor/service/` holds immutable source snapshots and request payload builders, and `editor/ui/` is split into `actions`, `execution`, `execution/actions`, `debug`, `debug/remote` and `debug/view`.
+- Editor execution and debug controllers depend on the `EditorTransport` seam. `WebSocketEditorTransport` is the production adapter; tests can replace it without opening a socket. Keep protocol work off the EDT and return to Swing with `SwingUtilities.invokeLater`.
+- The console intentionally uses whole-program input. `EditorConsole` binds Enter to a line break, and Test and Debug read the complete text when the request starts. Do not restore SIMPLE-IDE's line-by-line input submission.
 - Window lifecycle is managed by static holders in `frame/holders/`. Use `FrameHolderSupport.runOnEventDispatchThread(...)` when touching Swing components from a socket thread; run slow work off the EDT and return to the UI with `SwingUtilities.invokeLater`.
 - TLS uses Trust On First Use (TOFU) pinning in `client/tls/ServerCertificateTrustManager`. Keep the pin check intact; `XIDE_TLS_FINGERPRINT` exists only for non-interactive deployments.
 
@@ -135,12 +151,13 @@ make test-server
 Useful commands (full list in [Command Reference](reference/commands.md) and [Makefile Commands](makefile.md)):
 
 | Command | Use it when |
-|---|---|
+| --- | --- |
 | `make format` | Rewriting Java sources and import order before committing |
 | `make lint` | Checking formatting/imports locally (same check as CI `validate`) |
-| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh |
+| `make run-dev-server` | Editing templates or `public/` assets; changes appear on refresh. Same stack as `run-server`, with resources bind-mounted and Thymeleaf cache off |
 | `make package-server` | After Java changes, before rebuilding the server image |
-| `make run-client` | Smoke-testing a WebSocket route from the desktop client |
+| `make run-client` | Smoke-testing a WebSocket route with the normal (kiosk) client; enforces the single-monitor rule |
+| `make run-dev-client` | Same client check but skips tests and relaxes kiosk restrictions (multi-monitor workstation) |
 | `make communication-test` | Verifying ping/pong through the full stack |
 | `make test-integration` | Running the Docker-backed client integration test |
 
@@ -162,12 +179,12 @@ Every behavioral change needs a test in the matching module, under `src/test/jav
 
 ```java
 await().atMost(10, TimeUnit.SECONDS)
-	.pollInterval(200, TimeUnit.MILLISECONDS)
-	.ignoreExceptions()
-	.untilAsserted(() -> {
-		SocketMessage response = client.receive("/develop/ping", 1, TimeUnit.SECONDS);
-		assertEquals(SocketMessage.textResponse("/develop/ping", SocketMessage.PONG), response);
-	});
+    .pollInterval(200, TimeUnit.MILLISECONDS)
+    .ignoreExceptions()
+    .untilAsserted(() -> {
+        SocketMessage response = client.receive("/develop/ping", 1, TimeUnit.SECONDS);
+        assertEquals(SocketMessage.textResponse("/develop/ping", SocketMessage.PONG), response);
+    });
 ```
 
 - Reset mutable global state (`CompetitionState`, test controllers, static holders) before and after each test.
@@ -181,7 +198,7 @@ CI runs `./mvnw -B -ntp validate` and `./mvnw -B -ntp -pl <module> -am test` for
 - All text files use LF line endings, enforced by `.gitattributes` and `scripts/line_endings.py`. `make format` normalizes them; `make lint` fails on any CR byte in a text file. Binary assets are skipped.
 - Spring Java Format `0.0.48` with tabs (see `.springjavaformatconfig`). Run `make format`, then `make lint` before pushing.
 - Import groups are enforced by `scripts/JavaImportFormatter.java`: `java.*`, `javax.*`, static imports, everything else, then `io.simpleide.*`, with a blank line between groups.
-- Add or update `package-info.java` for new packages, and document public classes with a short Javadoc summary plus `@since` and `@author` tags, following nearby files.
+- Add or update `package-info.java` for new packages, keep each package to at most five classes plus `package-info.java` (prefer two or three), and document public classes with a short Javadoc summary plus `@since` and `@author` tags, following nearby files.
 - Update the relevant page in `docs/` when behavior, routes, configuration, or commands change. Add a link from [Documentation Index](index.md) for new guides.
 - Keep commits and PRs focused; unrelated formatting churn makes review harder.
 
@@ -249,7 +266,7 @@ Sync a long-running branch with `git fetch origin && git rebase origin/develop` 
    - [ ] No secrets, generated files, or local configuration are committed
    ```
 
-4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. Both validate formatting, test all modules across three operating systems, and build the client and server bundles. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
+4. **Expect CI.** PRs targeting `develop` run `.github/workflows/develop-ci.yml` and `.github/workflows/submit-ci.yml`; PRs targeting other feature branches run `.github/workflows/ci.yml`. They validate formatting, test the modules, and build the client and server bundles; the submit pipeline also runs the isolated worker tests on Linux and packages its JAR. Pushes to `main`/`develop` and `v*.*.*` tags run `.github/workflows/cd.yml` for publishing, so contributors should not push to those branches directly.
 5. **Review.** Keep the discussion in the PR, answer review comments with commits or clear replies, and re-run the checks after each update. Small follow-up commits are fine; maintainers may ask for a rebase or squash before merge.
 6. **After merge.** Delete the branch, watch the integration pipeline, and follow up if a release note or documentation fix is needed.
 
@@ -266,7 +283,7 @@ A PR is ready for review when the code is formatted, the tests pass locally and 
 ## Common pitfalls
 
 | Symptom | Likely cause |
-|---|---|
+| --- | --- |
 | CI fails at `validate` | Run `make format`; check tabs and import groups |
 | `IllegalStateException: duplicate route` | Two `@WebSocketRoute` methods share a path, or a route was registered twice |
 | `NoSuchMethodException` during scanning | A `@WebSocketController` lacks a public no-argument constructor |

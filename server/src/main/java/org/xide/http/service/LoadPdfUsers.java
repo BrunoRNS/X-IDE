@@ -4,6 +4,8 @@ package org.xide.http.service;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.lowagie.text.Document;
 import com.lowagie.text.Font;
@@ -22,6 +24,8 @@ import org.xide.repository.UserRepo;
  * @author LuisOtavio13
  */
 public class LoadPdfUsers {
+
+	private static final Logger LOGGER = Logger.getLogger(LoadPdfUsers.class.getName());
 
 	public static byte[] selectUsers() {
 
@@ -71,7 +75,7 @@ public class LoadPdfUsers {
 
 		}
 		catch (Exception e) {
-			e.printStackTrace();
+			LOGGER.log(Level.SEVERE, "Error generating PDF: {0}", e.getMessage());
 		}
 
 		return out.toByteArray();

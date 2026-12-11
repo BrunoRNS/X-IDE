@@ -1,5 +1,7 @@
 package org.xide.protocol;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,6 +30,39 @@ public class SocketMessageCodec {
 	public static String encode(SocketMessage message) throws Exception {
 		String in = MAPPER.writeValueAsString(message);
 		return in;
+	}
+
+	/**
+	 * Converts a JSON tree to a Java value of the given type.
+	 * @param value the JSON tree to convert
+	 * @param type the target type
+	 * @param <T> the target type
+	 * @return the converted value, or {@code null} when {@code value} is {@code null}
+	 */
+	public static <T> T fromJsonNode(JsonNode node, Class<T> type) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+
+		try {
+			return MAPPER.treeToValue(node, type);
+		}
+		catch (JsonProcessingException | IllegalArgumentException e) {
+			throw new IllegalArgumentException("Cannot deserialize payload to " + type.getName(), e);
+		}
+	}
+
+	public static <T> T fromJsonNode(JsonNode node, TypeReference<T> type) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+
+		try {
+			return MAPPER.convertValue(node, type);
+		}
+		catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException("Cannot deserialize payload", e);
+		}
 	}
 
 	public static JsonNode toJsonNode(Object value) {

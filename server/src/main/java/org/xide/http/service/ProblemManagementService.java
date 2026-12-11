@@ -1,5 +1,6 @@
 package org.xide.http.service;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
@@ -36,7 +37,16 @@ public final class ProblemManagementService {
 	}
 
 	public static Problem create(CreateOrUpdateProblem data, UploadedFile uploadedPdf) throws Exception {
-		Path pdf = ProblensService.savePdf(uploadedPdf);
+		Path pdf = ProblemsService.savePdf(uploadedPdf);
+		return create(data, pdf);
+	}
+
+	public static Problem create(CreateOrUpdateProblem data, byte[] pdfContent, String filename) throws Exception {
+		Path pdf = ProblemsService.savePdf(pdfContent, filename);
+		return create(data, pdf);
+	}
+
+	private static Problem create(CreateOrUpdateProblem data, Path pdf) throws Exception {
 		try {
 			return ProblemRepository.insertProblem(data.title(), data.balloon(), data.bigO(), pdf,
 					data.recommentation(), toTimes(data.limits()), toCodeExamples(data.exampleCodes()),
@@ -54,7 +64,7 @@ public final class ProblemManagementService {
 			return false;
 		}
 
-		Path newPdf = replacementPdf == null ? null : ProblensService.savePdf(replacementPdf);
+		Path newPdf = replacementPdf == null ? null : ProblemsService.savePdf(replacementPdf);
 		boolean updated;
 		try {
 			updated = ProblemRepository.updateProblem(id, data.title(), data.balloon(), data.bigO(), newPdf,
@@ -74,8 +84,11 @@ public final class ProblemManagementService {
 			try {
 				Files.deleteIfExists(existing.getPdf());
 			}
+			catch (IOException e) {
+				LOGGER.log(Level.WARNING, "Could not remove replaced PDF for problem (IOException) " + id, e);
+			}
 			catch (Exception e) {
-				LOGGER.log(Level.WARNING, "Could not remove replaced PDF for problem " + id, e);
+				LOGGER.log(Level.WARNING, "Could not remove replaced PDF for problem (Unknown Exception) " + id, e);
 			}
 		}
 		return true;
@@ -104,12 +117,21 @@ public final class ProblemManagementService {
 		try {
 			Files.deleteIfExists(pdf);
 		}
+		catch (IOException cleanupError) {
+			if (originalError != null) {
+				originalError.addSuppressed(cleanupError);
+			}
+			else {
+				LOGGER.log(Level.WARNING, "Could not remove unused uploaded PDF (IOException) " + pdf, cleanupError);
+			}
+		}
 		catch (Exception cleanupError) {
 			if (originalError != null) {
 				originalError.addSuppressed(cleanupError);
 			}
 			else {
-				LOGGER.log(Level.WARNING, "Could not remove unused uploaded PDF " + pdf, cleanupError);
+				LOGGER.log(Level.WARNING, "Could not remove unused uploaded PDF (Unknown Exception) " + pdf,
+						cleanupError);
 			}
 		}
 	}

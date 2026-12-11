@@ -7,11 +7,21 @@
         <?m2e execute onConfiguration,onIncremental?>
         <groupId>org.xide</groupId>
         <artifactId>xide</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <repositories>
+        <!--
+            Central is declared first on purpose: JitPack answers requests for
+            coordinates it does not host with an empty 200 response, and Maven caches
+            those empty POM/JAR files as valid artifacts. Looking in Central before
+            JitPack keeps such artifacts from ever being requested from JitPack.
+        -->
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
@@ -20,9 +30,15 @@
 
     <groupId>org.xide</groupId>
     <artifactId>client</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 
     <dependencies>
+        <dependency>
+            <groupId>com.github.pcorless.icepdf</groupId>
+            <artifactId>icepdf-viewer</artifactId>
+            <version>8.0.0</version>
+        </dependency>
+
         <dependency>
             <groupId>org.xide</groupId>
             <artifactId>common</artifactId>
@@ -44,6 +60,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-swing</artifactId>
+            <version>3.17.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.commonmark</groupId>
             <artifactId>commonmark</artifactId>
             <version>0.28.0</version>
@@ -51,7 +73,13 @@
         <dependency>
             <groupId>com.github.BrunoRNS</groupId>
             <artifactId>SIMPLE-IDE</artifactId>
-            <version>v1.0.0beta</version>
+            <version>${simpleide.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 

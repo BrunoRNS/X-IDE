@@ -5,6 +5,14 @@ COMPOSE_ARGS ?=
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 COMPOSE_DEV := $(COMPOSE) -f infra/compose.dev.yaml
 
+# Docker publishes every classroom port on the host, so a single busy port in
+# CLASSROOM_PORT_RANGE (a local service or another stack) aborts `compose up`.
+# Pick a free block of the same size and pass it to both Compose and the server,
+# so hosted folders stay reachable on the published ports. The server container
+# is stopped first: it is recreated anyway and would otherwise keep its own
+# ports marked busy, moving the range forward on every restart.
+CLASSROOM_PORTS = $(or $(shell python3 scripts/classroom_ports.py),8083-8102)
+
 # Project version comes from VERSION (the single source of truth maintained by
 # `make version`). Jar names are version-independent thanks to <finalName> and the
 # client shade plugin's outputFile, so a version bump never breaks copy/run scripts.
@@ -19,6 +27,8 @@ CLIENT_ROUTE ?= /develop/ping
 CLIENT_MESSAGE ?= ping
 CLIENT_DEV_MODE ?= true
 MODEL_NAME ?= qwen2.5-coder:3b
+# Isolated worker role used by run-worker, worker-logs and worker-status.
+WORKER_ROLE ?= submit
 RUN_SERVER_BUILD ?= 1
 
 # Windows support: GNU make on Windows runs recipes with cmd.exe unless SHELL
@@ -99,8 +109,9 @@ TLS_HOST_AUTO := 1
 endif
 
 .PHONY: all build-client build-server build-server-image build-common build-integration build-all package-all package-server package-client package-server-bundles jpackage
+.PHONY: build-submit package-submit test-submit submit-verify run-submit run-worker worker-logs worker-status submit-logs submit-status verify-worker verify-test verify-debug verify-submit
 .PHONY: test-client test-server test-common test-integration test-all
-.PHONY: run-server run-dev-server stop-server server-logs stack-status
+.PHONY: run-server run-dev-server run-ogro-test run-ogro-ai-test stop-server server-logs stack-status
 .PHONY: run-client run-clients communication-test communication-test-windows remote-test run-dev-client
 .PHONY: run-model ensure-network
 .PHONY: format lint imports-check imports-apply line-endings-check line-endings-apply
@@ -141,11 +152,12 @@ X-IDE project commands
 
 Build scopes (see each module's src/main/java and src/test/java package-info.java):
   build-common | build-client | build-server | build-integration | build-all
+  build-submit | package-submit | test-submit
   package-server | package-all | package-client | package-server-bundles
   jpackage                              Build native client bundle for the host OS/arch (requires JDK 17+ with jpackage)
 
 JUnit scopes:
-  test-common | test-client | test-server | test-integration | test-all
+  test-common | test-client | test-server | test-submit | test-integration | test-all
 
 Code style (LF line endings + Spring Java Format + JavaImportFormatter.java):
   format                              Normalize every text file to LF, rewrite
@@ -157,7 +169,13 @@ Code style (LF line endings + Spring Java Format + JavaImportFormatter.java):
 
 Runtime:
   build-server-image                  Build the Docker image used by run-server.
-  run-server                          Start MySQL + Java server + Nginx.
+  run-server                          Normal run: starts MySQL + Java server +
+                                      Nginx with the resources baked into the
+                                      image. Rebuilds the image without cache
+                                      after package-server (RUN_SERVER_BUILD=0
+                                      skips the rebuild and uses a preloaded
+                                      image). Template/static edits need a
+                                      rebuild; use run-dev-server instead.
                                       Generates a persistent self-signed TLS
                                       certificate. TLS_HOST is auto-detected
                                       from the LAN IP when unset; keep
@@ -165,21 +183,69 @@ Runtime:
                                       on the LAN can connect. The server prints
                                       the student WSS URL and fingerprint.
                                       --user/--password: not yet implemented.
-                                      RUN_SERVER_BUILD=0 uses a preloaded image.
   stop-server | server-logs | stack-status
-  run-dev-server                      Like run-server, but bind-mounts
-                                      server/src/main/resources into the full-server
-                                      container with the Thymeleaf cache off:
-                                      edit templates/*.html or public/* and
-                                      just refresh the browser (no rebuild).
+  run-submit | submit-logs | submit-status
+                                      Start the combined worker (all roles), follow
+                                      its logs, or show its container and toolchain
+                                      check. The worker connects outbound only and
+                                      accepts a single pinned main-server IP.
+  run-worker WORKER_ROLE=test|debug|submit
+                                      Start one isolated worker role instead of the
+                                      combined worker. The server accepts one worker
+                                      connection at a time, so use either the combined
+                                      worker or one isolated role, not both.
+  worker-logs | worker-status         Follow or inspect the isolated worker selected
+                                      by WORKER_ROLE (default: submit).
+  verify-worker                       Check login and the core worker status.
+  verify-test | verify-debug | verify-submit
+                                      Run the end-to-end checks of one feature.
+  submit-verify                       Run every worker verification check:
+                                      /test, /submit, /debug, valid and invalid
+                                      debug code. Configurable with
+                                      SUBMIT_CLIENT_URL/EMAIL/PASSWORD.
+  run-dev-server                      Dev run: same MySQL/nginx/ports as
+                                      run-server plus the submit worker, and
+                                      adds infra/compose.dev.yaml. It builds the
+                                      image with cache and bind-mounts
+                                      server/src/main/resources into the
+                                      full-server container with XIDE_DEV_RESOURCES
+                                      and the Thymeleaf cache off. It also sets
+                                      XIDE_SEED_DEMO_DATA=true and generates
+                                      SUBMIT_WORKER_TOKEN in .env when it is
+                                      missing (server and worker share it). Edit
+                                      templates/*.html or public/* and just
+                                      refresh the browser (no rebuild). Java
+                                      changes still require package-server and
+                                      an image rebuild/restart.
+  run-ogro-test                       Run Ogro in a dedicated Docker project
+                                      with a private database, submit worker and
+                                      isolated Ollama AI review. Reuses a dedicated
+                                      Ogro-only model cache after the first run.
+  run-ogro-ai-test                    Manual AI review check of the real /submit
+                                      stage in a disposable project. Shares the
+                                      isolated Ogro model cache and verifies O(1)
+                                      is accepted while O(n) and O(n^2) are
+                                      rejected. Not part of CI/test-all.
   run-model                           Start Ollama and download MODEL_NAME.
                                       Default: qwen2.5-coder:3b (CPU).
                                       Use MODEL_NAME=qwen2.5-coder:1.5b for faster inference.
-  run-client                          Open the client window to enter the server IP,
-                                      then send CLIENT_MESSAGE to CLIENT_ROUTE.
-                                      First WSS connection verifies a server fingerprint.
+  run-client                          Normal client: packages the client (tests
+                                      run) and opens the window to enter the
+                                      server IP, then sends CLIENT_MESSAGE to
+                                      CLIENT_ROUTE. The packaged JAR runs with
+                                      kiosk rules, so the single-monitor
+                                      requirement is enforced. First WSS
+                                      connection verifies a server fingerprint.
                                       XIDE_TLS_FINGERPRINT supports automation.
                                       --user/--password: not yet implemented.
+  run-dev-client                      Dev client: same window/route/message as
+                                      run-client, but packages with
+                                      -DskipTests and enables development mode
+                                      (CLIENT_DEV_MODE=true), relaxing kiosk
+                                      restrictions such as the single-monitor
+                                      requirement. Set CLIENT_DEV_MODE=false to
+                                      test kiosk behavior. Use run-client for
+                                      the normal classroom run.
   communication-test                  Verify ping/pong in both directions through
                                       the running stack (bash script).
   communication-test-windows          Same check via Windows PowerShell.
@@ -202,12 +268,14 @@ Project:
 Example local workflow:
   run-server                          # starts the stack
   communication-test                  # ping/pong both ways through the stack
-  run-client                          # opens the server connection window
+  run-client                          # normal client (kiosk rules)
   run-client CLIENT_ROUTE=/develop/ping
+  run-dev-client                      # client with kiosk restrictions relaxed
   stop-server
 
 Optional Maven options: MVN_ARGS='-DskipTests'
 Optional Compose options: COMPOSE_ARGS='--remove-orphans'
+Optional client dev mode: CLIENT_DEV_MODE=false (run-dev-client only)
 endef
 
 help:
@@ -225,6 +293,9 @@ build-client:
 build-server:
 	$(MVNW) $(MVN_ARGS) -pl server -am compile
 
+build-submit:
+	$(MVNW) $(MVN_ARGS) -pl submit -am compile
+
 build-integration:
 	$(MVNW) $(MVN_ARGS) -pl client -am test-compile
 
@@ -236,6 +307,9 @@ package-all:
 
 package-server:
 	$(MVNW) $(MVN_ARGS) -B -ntp -pl server -am -DskipTests package
+
+package-submit:
+	$(MVNW) $(MVN_ARGS) -B -ntp -pl submit -am -DskipTests package
 
 # The Docker image copies server/target/server.jar, so package the server first.
 package-server-bundles: package-server
@@ -253,6 +327,25 @@ test-client:
 
 test-server:
 	$(MVNW) $(MVN_ARGS) -pl server -am test
+
+test-submit:
+	$(MVNW) $(MVN_ARGS) -pl submit -am test
+
+# Requires the full-server, mysql and worker services to be running. Each role
+# also has its own script, so `submit-verify` is the combined check.
+verify-worker:
+	python3 scripts/verify-worker.py
+
+verify-test:
+	python3 scripts/verify-test.py
+
+verify-debug:
+	python3 scripts/verify-debug.py
+
+verify-submit:
+	python3 scripts/verify-submit.py
+
+submit-verify: verify-worker verify-test verify-debug verify-submit
 
 test-common:
 	$(MVNW) $(MVN_ARGS) -pl common test
@@ -313,10 +406,11 @@ endif
 ifeq ($(RUN_SERVER_BUILD),1)
 	$(COMPOSE) build --no-cache full-server
 endif
+	-$(COMPOSE) stop full-server
 ifeq ($(POSIX_SHELL),1)
-	TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
+	CLASSROOM_PORT_RANGE='$(CLASSROOM_PORTS)' TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
 else
-	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
+	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE) up --force-recreate $(if $(filter 0,$(RUN_SERVER_BUILD)),--no-build,) $(COMPOSE_ARGS) full-server
 endif
 
 # Dev loop: same stack as run-server, but the image is built with cache and the
@@ -324,17 +418,49 @@ endif
 # static asset edits are picked up on browser refresh; restart is only needed
 # for Java source changes (rebuild with: make package-server && docker compose
 # --env-file .env -f infra/compose.yaml -f infra/compose.dev.yaml build full-server).
-run-dev-server: configure package-server ensure-network
+run-dev-server: configure package-server package-submit ensure-network 
 	$(if $(TLS_HOST_AUTO),$(info TLS_HOST not set; auto-detected LAN IP: $(LAN_IP)),$(if $(TLS_HOST_VALUE),,$(info No LAN IP detected and no TLS_HOST set; the stack will fall back to localhost.)))
 	$(COMPOSE) build full-server
 	$(info Dev mode: server/src/main/resources is bind-mounted; edit templates/*.html or public/* and refresh the browser.)
+	@python3 scripts/dev_worker_token.py
+	-$(COMPOSE) stop full-server
 ifeq ($(POSIX_SHELL),1)
-	TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
+	CLASSROOM_PORT_RANGE='$(CLASSROOM_PORTS)' TLS_HOST='$(TLS_HOST_VALUE)' TLS_HOST_AUTO='$(TLS_HOST_AUTO)' $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 else
-	set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server
+	set "CLASSROOM_PORT_RANGE=$(CLASSROOM_PORTS)" && set "TLS_HOST=$(TLS_HOST_VALUE)" && set "TLS_HOST_AUTO=$(TLS_HOST_AUTO)" && $(COMPOSE_DEV) up --force-recreate $(COMPOSE_ARGS) full-server submit
 endif
 
-run-model: configure
+run-ogro-test: package-server package-submit
+	$(MVNW) $(MVN_ARGS) -B -ntp -pl client -am -DskipTests package
+	python3 infra/ogro/run.py
+
+# Manual, isolated check of the real /submit AI stage. It starts Ollama in a disposable
+# project and verifies that an O(1) solution is accepted while O(n) and O(n^2) are not.
+# It is intentionally not part of test-all or CI because it downloads and runs a model.
+run-ogro-ai-test: package-server package-submit
+	python3 infra/ogro/run.py --ai-review
+
+run-submit: configure package-submit ensure-network
+	$(COMPOSE) up -d --build $(COMPOSE_ARGS) submit
+
+run-worker: configure package-submit ensure-network
+	$(COMPOSE) --profile $(WORKER_ROLE) up -d --build $(COMPOSE_ARGS) worker-$(WORKER_ROLE)
+
+submit-logs:
+	$(COMPOSE) logs --follow $(COMPOSE_ARGS) submit
+
+submit-status:
+	$(COMPOSE) ps submit $(COMPOSE_ARGS)
+	$(COMPOSE) exec -T submit java -jar /opt/xide/submit-all.jar --check-toolchains
+
+worker-logs:
+	$(COMPOSE) --profile $(WORKER_ROLE) logs --follow $(COMPOSE_ARGS) worker-$(WORKER_ROLE)
+
+worker-status:
+	$(COMPOSE) --profile $(WORKER_ROLE) ps $(COMPOSE_ARGS) worker-$(WORKER_ROLE)
+	$(COMPOSE) --profile $(WORKER_ROLE) exec -T worker-$(WORKER_ROLE) java -jar /opt/xide/submit-all.jar --check-toolchains
+
+run-model: configure ensure-network
 	$(COMPOSE) up -d --wait $(COMPOSE_ARGS) ollama
 	$(COMPOSE) exec -T ollama ollama pull "$(MODEL_NAME)"
 

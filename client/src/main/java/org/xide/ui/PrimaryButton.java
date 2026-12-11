@@ -2,7 +2,6 @@ package org.xide.ui;
 
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -11,6 +10,9 @@ import java.awt.event.MouseEvent;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+
+import io.simpleide.ui.ThemePalette;
+import io.simpleide.ui.menubar.ThemeManager;
 
 /**
  * Rounded, accent-colored {@link javax.swing.JButton} with hover/pressed/disabled visual
@@ -21,22 +23,12 @@ import javax.swing.JButton;
  */
 public final class PrimaryButton extends JButton {
 
-	private static final Color BASE = new Color(210, 28, 43);
-
-	private static final Color HOVER = new Color(184, 22, 36);
-
-	private static final Color PRESSED = new Color(160, 18, 30);
-
-	private static final Color DISABLED = new Color(214, 160, 166);
-
 	private static final long serialVersionUID = 1L;
 
 	private boolean hovering;
 
-	PrimaryButton(String text) {
+	public PrimaryButton(String text) {
 		super(text);
-		setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-		setForeground(Color.WHITE);
 		setContentAreaFilled(false);
 		setBorderPainted(false);
 		setFocusPainted(false);
@@ -64,18 +56,19 @@ public final class PrimaryButton extends JButton {
 		Graphics2D background = (Graphics2D) graphics.create();
 		background.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
+		ThemePalette palette = ThemeManager.getInstance().currentPalette();
 		Color fill;
 		if (!isEnabled()) {
-			fill = DISABLED;
+			fill = palette.disabledForeground();
 		}
 		else if (getModel().isPressed()) {
-			fill = PRESSED;
+			fill = palette.buttonPressedBackground();
 		}
 		else if (hovering) {
-			fill = HOVER;
+			fill = palette.buttonHoverBackground();
 		}
 		else {
-			fill = BASE;
+			fill = getBackground();
 		}
 
 		background.setColor(fill);

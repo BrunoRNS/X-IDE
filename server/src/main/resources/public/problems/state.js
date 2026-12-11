@@ -19,6 +19,7 @@ export const languages = [
     'Groovy',
     'C',
     'C++',
+    'C#',
     'Go',
     'Rust',
     'JavaScript'
@@ -32,6 +33,8 @@ export const languageLabels = {
     c: 'C',
     cpp: 'C++',
     'c++': 'C++',
+    csharp: 'C#',
+    'c#': 'C#',
     go: 'Go',
     rust: 'Rust',
     javascript: 'JavaScript'

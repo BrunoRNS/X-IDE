@@ -1,0 +1,111 @@
+name: Worker Pipeline
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+      - 'feature-serverproblems-**'
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: worker-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MAVEN_ARGS: "-s .mvn/ci-settings.xml"
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
+
+jobs:
+  worker:
+    name: Worker · format, tests, package and images
+    # The worker targets Linux containers and its tests exercise POSIX file
+    # permissions and process handling, so they run on the Linux runner only.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: maven
+
+      - name: Validate worker formatting
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am validate
+
+      # The Maven build validates Spring Java Format only; keep the repository-wide
+      # line-ending and import-order rules enforced here as well.
+      - name: Check line endings and import order
+        run: make line-endings-check imports-check
+
+
+      - name: Run worker tests
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am test
+
+      - name: Package worker JAR
+        run: ./mvnw $MAVEN_ARGS -B -ntp -pl submit -am -DskipTests package
+
+      - name: Verify worker artifacts
+        run: |
+          test -f submit/target/submit-all.jar
+          test -n "$(ls submit/target/lib/simpleide-*.jar 2>/dev/null)"
+
+      - name: Detect worker roles
+        id: roles
+        run: |
+          echo "detected=$(python3 scripts/worker-roles.py --detected)" >> "$GITHUB_OUTPUT"
+          echo "features=$(python3 scripts/worker-roles.py --features)" >> "$GITHUB_OUTPUT"
+
+      - name: Build one image per role present in the checkout
+        run: |
+          for role in ${{ steps.roles.outputs.detected }}; do
+            echo "Building xide-worker:${role}"
+            docker build \
+              --build-arg WORKER_ROLE="${role}" \
+              -f infra/Dockerfile.submit \
+              -t "xide-worker:${role}" .
+          done
+
+      - name: Build the combined image when every feature is present
+        if: steps.roles.outputs.features == 'test debug submit'
+        run: |
+          docker build \
+            --build-arg WORKER_ROLE=all \
+            -f infra/Dockerfile.submit \
+            -t xide-worker:all .
+
+      - name: Run each detected worker role through the language matrix
+        env:
+          WORKER_FEATURES: ${{ steps.roles.outputs.features }}
+        run: |
+          for role in $WORKER_FEATURES; do
+            echo "Testing xide-worker:${role}"
+            # The self-test starts its fake server and the worker inside this
+            # container, so loopback is enough. No host network and no runtime
+            # package installation: the image already carries every test
+            # dependency and the firewall is only applied by its entrypoint,
+            # never by the test harness.
+            docker run --rm --network none \
+              -e SUBMIT_FIREWALL_ENABLED=false \
+              -v "$GITHUB_WORKSPACE:/workspace" \
+              -w /workspace \
+              --entrypoint /bin/bash \
+              "xide-worker:${role}" \
+              -c 'python3 scripts/worker_selftest.py --roles "$SUBMIT_ROLES"'
+          done

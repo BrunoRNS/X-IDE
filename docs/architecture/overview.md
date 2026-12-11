@@ -55,11 +55,16 @@ Nginx serves as the single entry point for all external traffic:
 - **Request Routing**:
   - `/` and static assets → Javalin (port 8081)
   - `/ws/` → Tyrus WebSocket (port 8082)
-  - `/classroom/<port>/` → Static file server (ports 8083-8102)
+
+Hosted classroom folders are not proxied by Nginx: each room runs its own embedded
+HTTPS static file server on a published port (8083-8102 by default) and reuses the
+edge certificate, exported as a PKCS#12 keystore for the JVM.
+
 - **Security Headers**: Adds HSTS, X-Frame-Options, CSP headers
 - **WebSocket Upgrade**: Properly handles Connection: Upgrade for WebSocket connections
 
 The Nginx configuration is generated at container startup by `infra/nginx/docker-entrypoint.sh`, which:
+
 1. Detects or uses `TLS_HOST` for certificate SAN
 2. Generates RSA 2048-bit certificate with OpenSSL
 3. Writes Nginx configuration with correct upstream paths
@@ -76,10 +81,38 @@ The Javalin server runs on `127.0.0.1:8081` (internal only) and provides:
 - **File Upload Handling**: Multipart form processing for classroom materials
 
 Key controllers:
+
 - `HomeController` - Home page, dashboard
 - `StudentController` - Student listing, registration
 - `ClassroomController` - Classroom folder management, port assignment
 - `UploadController` - File upload handling
+
+### Isolated Worker
+
+The `submit` module is a separate container on `submit-network` that runs untrusted
+student code. It has no listening port: it connects outbound to the main server at
+`wss://full-server:8443/ws/submit`. The first exchange is a ping/pong; the main server
+pins the worker source IP for the lifetime of its JVM, so changing the accepted address
+requires restarting the server JVM and pointing the worker at the new address.
+
+The worker can run every execution feature or only a subset. `SUBMIT_ROLES` selects them
+at startup (`all` by default), so one image serves the combined classroom worker and, when
+needed, a container that exposes a single role. `/develop/ping` and `/sandbox/status` are
+always available; `/test`, `/submit` and `/debug` are registered only when their role is
+enabled.
+
+Every execution is synchronous and goes through one bounded FIFO thread: `/test` compiles
+once and runs once, `/submit` compiles once and runs every case of every subtask, and
+`/debug` streams Debug Adapter Protocol events while reserving the queue. Standard input
+is delivered once followed by EOF, output is returned at the end for `/test` and
+`/submit`, and `/debug` streams state/output events until a single terminal event.
+
+`nsjail` gives each run user, mount, PID, IPC, UTS and network namespaces. The execute
+profile has an empty network namespace (loopback only) and a read-only host root; only the
+per-execution workspace, the compiler artifact directory and `/tmp` are writable. The
+debug adapter keeps the container network for the loopback DAP port, and the container
+firewall blocks every non-loopback destination for the sandbox user. Resource limits bound
+CPU, memory, processes and file size, and the worker caps captured output.
 
 ### 3. Tyrus WebSocket Server (Port 8082)
 
@@ -103,6 +136,7 @@ MySQL 8.4 runs in a separate container, accessible only within the Compose netwo
 - **Timezone**: UTC (configured in Compose)
 
 Core tables:
+
 - `users` - Student/instructor accounts
 - `problems` - Programming problems
 - `restrictions` - Problem constraints
@@ -132,10 +166,21 @@ Standalone shaded JAR (`client/target/client-all.jar`):
 - **Pin Storage**: `~/.xide/trusted-certificates.properties`
 - **Automation Support**: `XIDE_TLS_FINGERPRINT` environment variable
 - **Message Format**: Uses `SocketMessage` protocol from common module
+- **Workspace**: Temporary `My Workspace` with file types limited to languages allowed by the active competition
+- **Editor and LSP**: Embeds SIMPLE-IDE; supported language servers are installed and launched locally by its LSP manager, with local syntax support as fallback
+- **Editor tab**: `XEditor` composes the SIMPLE-IDE file tree and source editor with the whole-program console and the Test, Debug and Submit controls
+- **Program input**: The console input is a free multiline block; Enter inserts a line break, partial input is never submitted, and Test and Debug send the complete text once
+- **Remote execution**: `ExecutionController` sends Test and Submit, while `DebugSessionController` owns the remote debug lifecycle; both depend on the `EditorTransport` seam, implemented over the client WebSocket
+- **Appearance**: SIMPLE-IDE theme and UI/editor font preferences apply to the exam window and embedded code examples
+
+The editor UI is split by responsibility under `org.xide.editor`: `service/` holds source
+snapshots and request payloads, `service/transport/` isolates the WebSocket dependency,
+and `ui/` contains the `XEditor` composition root plus the `actions`, `execution`,
+`debug`, `debug/remote` and `debug/view` collaborators.
 
 ## Module Structure
 
-```
+```sh
 xide/
 ├── common/                 # Shared protocol
 │   └── src/main/java/org/xide/
@@ -143,11 +188,15 @@ xide/
 │       └── sockets/        # Annotations, router, scanner
 ├── client/                 # Swing desktop client
 │   └── src/main/java/org/xide/
+│       ├── actions/        # UI actions (login)
 │       ├── client/         # Main, socket client
 │       ├── config/         # Client configuration
 │       ├── controller/     # UI controllers
+│       ├── editor/         # Exam editor tab (service + ui collaborators)
 │       ├── frame/          # Swing frames/holders
-│       └── ui/             # UI components, menu
+│       ├── problem/        # Problem selection and details
+│       ├── ui/             # Shared UI components, menu
+│       └── utils/          # Client utilities
 ├── server/                 # Web + WebSocket server
 │   └── src/main/java/org/xide/
 │       ├── http/           # Javalin controllers, DTOs, services
@@ -240,19 +289,19 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant Browser
-    participant Nginx
-    participant StaticServer
+    participant ClassroomServer as Classroom server (:8083)
+    participant Disk
     
-    Browser->>Nginx: HTTP GET /classroom/8083/file.pdf
-    Nginx->>StaticServer: HTTP GET /file.pdf
-    StaticServer-->>Nginx: File content
-    Nginx-->>Browser: File content
+    Browser->>ClassroomServer: HTTPS GET /file.pdf
+    ClassroomServer->>Disk: read file
+    Disk-->>ClassroomServer: file content
+    ClassroomServer-->>Browser: file content
 ```
 
 ## Security Boundaries
 
 | Boundary | Protection |
-|----------|------------|
+| ---------- | ------------ |
 | External → Nginx | TLS 1.3, self-signed certificate |
 | Nginx → App | Internal Docker network, no TLS |
 | App → MySQL | Internal Docker network, password authentication |
@@ -270,6 +319,7 @@ ssl_prefer_server_ciphers on;
 ```
 
 Certificate details:
+
 - Self-signed RSA 2048-bit
 - SAN: TLS_HOST (or auto-detected LAN IP), localhost, 127.0.0.1
 - Validity: 365 days
@@ -289,30 +339,60 @@ For automation, set `XIDE_TLS_FINGERPRINT` to the expected SHA-256 fingerprint.
 
 ## Deployment Modes
 
-### Development (`run-dev-server`)
+The `run-*` targets come in normal/dev pairs. Normal reproduces the classroom
+setup; dev trades kiosk/bake-in behavior for a faster edit loop.
+
+### Development server (`run-dev-server`)
 
 ```bash
 make run-dev-server
 ```
 
-- Bind-mounts `server/src/main/resources` into container
-- Thymeleaf cache disabled (`spring.thymeleaf.cache=false`)
-- Template and static asset changes visible on browser refresh
-- Java source changes require rebuild: `make package-server && docker compose ... build app`
-- Uses `infra/compose.dev.yaml` overlay
+- Same MySQL + Java server + Nginx stack and ports as `run-server`
+- Uses `infra/compose.yaml` plus the `infra/compose.dev.yaml` overlay
+- Bind-mounts `server/src/main/resources` into the container and sets
+  `XIDE_DEV_RESOURCES`, so templates/static assets are read from the working tree
+- Thymeleaf cache disabled for those files; changes visible on browser refresh
+- Also sets `XIDE_SEED_DEMO_DATA=true`; the demo user is only created when
+  `DEV_MODE=1` (default in `.env.example`). Set `DEV_MODE=0` in `.env` to keep the
+  seed flag but skip the demo user entirely
+- Builds the image with cache
+- Java source changes require a rebuild: `make package-server`, then rebuild the
+  `full-server` image and restart
 
-### Production (`run-server`)
+### Normal server (`run-server`)
 
 ```bash
 make run-server
 ```
 
-- No bind mounts
-- Uses built Docker image
+- Uses only `infra/compose.yaml`
+- Resources are baked into the image; template/static edits need a rebuild
+- Builds the image without cache (`RUN_SERVER_BUILD=0` skips the build)
 - Persistent TLS certificate in `tls_certs` volume
 - Database in `mysql_data` volume
 - Uploads in `uploads_data` volume
-- Uses `infra/compose.yaml`
+
+### Development client (`run-dev-client`)
+
+```bash
+make run-dev-client
+```
+
+- Packages the client with `-DskipTests`
+- Sets `-Dxide.dev.mode=true` (overridable with `CLIENT_DEV_MODE=false`)
+- Relaxes kiosk restrictions, including the single-monitor requirement
+
+### Normal client (`run-client`)
+
+```bash
+make run-client
+```
+
+- Packages the client with tests
+- Runs the packaged JAR without dev mode, so kiosk rules such as the
+  single-monitor requirement are enforced
+- Same connection window, route and message as `run-dev-client`
 
 ### Release Bundles (`package-server-bundles`)
 
@@ -333,7 +413,7 @@ The `full` and `site` bundles share one server image, built once per platform.
 ## Network Ports
 
 | Port | Service | Protocol | Exposure |
-|------|---------|----------|----------|
+| ------ | --------- | ---------- | ---------- |
 | 8443 | Nginx HTTPS/WSS | TCP | Published (LAN) |
 | 8081 | Javalin HTTP | TCP | Internal only |
 | 8082 | Tyrus WebSocket | TCP | Internal only |
@@ -344,7 +424,7 @@ The `full` and `site` bundles share one server image, built once per platform.
 ## Persistence
 
 | Volume | Purpose | Survives `down -v` |
-|--------|---------|-------------------|
+| -------- | --------- | ------------------- |
 | `mysql_data` | Database | No - deleted |
 | `uploads_data` | User uploads | No - deleted |
 | `tls_certs` | TLS certificates | No - deleted |

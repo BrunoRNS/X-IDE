@@ -32,12 +32,16 @@ TLS_HOST_AUTO="${TLS_HOST_AUTO:-0}"
 mkdir -p "$CERT_DIR"
 
 covers_host() {
+    # OpenSSL 3.0 prints "does NOT match certificate" but still exits 0 for
+    # -checkip/-checkhost, so the exit status cannot be trusted: parse the output.
     case "$1" in
         *[!0-9.]*)
-            openssl x509 -in "$CERT_FILE" -noout -checkhost "$1" >/dev/null
+            openssl x509 -in "$CERT_FILE" -noout -checkhost "$1" 2>/dev/null \
+                | grep -q 'does match certificate'
             ;;
         *)
-            openssl x509 -in "$CERT_FILE" -noout -checkip "$1" >/dev/null
+            openssl x509 -in "$CERT_FILE" -noout -checkip "$1" 2>/dev/null \
+                | grep -q 'does match certificate'
             ;;
     esac
 }
@@ -113,6 +117,14 @@ covers_host "$TLS_HOST" || {
 printf 'WSS certificate covers localhost, 127.0.0.1, and TLS_HOST=%s\n' "$TLS_HOST"
 printf 'WSS certificate SHA-256 fingerprint: '
 openssl x509 -in "$CERT_FILE" -noout -fingerprint -sha256 | sed 's/.*=//'
+
+# Classroom folders are served by embedded Javalin servers over HTTPS with this same
+# certificate. Export it as PKCS#12 so the JVM can load it without parsing a PEM
+# private key; regenerated on every start so it always matches the current cert.
+KEYSTORE="$CERT_DIR/server.p12"
+openssl pkcs12 -export -in "$CERT_FILE" -inkey "$KEY_FILE" \
+    -name xide -out "$KEYSTORE" -passout pass:xide
+chmod 644 "$KEYSTORE"
 
 XIDE_SERVER_ROLE="$ROLE" java -jar /opt/xide/server.jar &
 exec nginx -g 'daemon off;'
