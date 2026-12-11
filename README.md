@@ -80,16 +80,35 @@ The CD workflow publishes the client as `ghcr.io/brunorns/xide-client` and
 
 ## Architecture
 
-![X-IDE architecture: from student code to isolated execution](docs/images/xide-como-funciona.png)
+X-IDE is organized as a Maven multi-module system with three code modules and an isolated execution worker:
 
-| Component | Technology | Port |
-| ----------- | ------------ | ------ |
-| Reverse Proxy | Nginx (TLS 1.3) | 8443 (published) |
-| Web Server | Javalin + Thymeleaf | 8081 (internal) |
-| WebSocket | Tyrus | 8082 (internal) |
-| Database | MySQL 8.4 | 3306 (internal) |
-| AI (optional) | Ollama | 11434 (localhost) |
-| Classroom Files | Static HTTP | 8083–8102 (published) |
+- **`common/`** — shared contracts used by both sides of the platform: `SocketMessage` (route + JSON payload), the message codec, and the WebSocket annotation/router/scanner infrastructure (`@WebSocketController`, `@WebSocketRoute`, etc.).
+- **`server/`** — the main application. It serves the web UI (Javalin + Thymeleaf), hosts the WebSocket API (Tyrus), manages persistence (MySQL/JPA repositories), and coordinates classroom features such as uploads, rooms, and student/problem management.
+- **`client/`** — a Swing desktop client packaged as a shaded JAR. It connects to the server over WSS, pins the server certificate on first use (TOFU), and provides the exam/editor experience (workspace, editor/LSP integration, test/debug/submit actions).
+- **`submit/` (worker)** — a separate execution component that runs untrusted student code. It has no public port; it connects outbound to the main server, receives execution requests, and runs them inside `nsjail` with resource limits.
+
+### Runtime components and data flow
+
+| Component | Responsibility | Port / exposure |
+| ----------- | -------------- | --------------- |
+| Nginx reverse proxy | TLS 1.3 termination, certificate generation, routes `/` to web and `/ws/` to WebSocket | `8443` published |
+| Javalin web server | HTML pages, REST endpoints, static assets, session-backed web flows | `8081` internal |
+| Tyrus WebSocket server | Real-time route dispatch for client/server messages (`SocketMessage`) | `8082` internal |
+| MySQL 8.4 | Persistent storage for users, problems, submissions, code, and classroom data | `3306` internal |
+| Classroom file server | Serves hosted classroom folders on dedicated ports (reuses the edge certificate; separate from Nginx proxy) | `8083-8102` published |
+| Ollama (optional) | Local model API used by server-side AI features | `11434` localhost only |
+| Submit worker | Isolated compile/run/debug worker for `/test`, `/submit`, `/debug` requests | no inbound port |
+
+**Main flows:**
+
+1. **Browser/Desktop client → Nginx (`8443`)**: external HTTPS/WSS traffic enters through Nginx.
+2. **Nginx → Javalin (`/`)**: web page and REST requests are forwarded to the HTTP server.
+3. **Nginx → Tyrus (`/ws/`)**: WebSocket connections are upgraded and routed to the WS server.
+4. **Server → MySQL**: web and socket handlers read/write application data through repositories.
+5. **Server → Submit worker (`wss://full-server:8443/ws/submit`)**: when a student tests/submits/debugs code, the server authenticates the user and forwards the execution payload to the worker over an outbound worker connection. The worker executes the job in `nsjail` and returns output/events.
+6. **Server → Ollama (optional)**: AI-backed features call the local Ollama API when enabled.
+
+This split keeps the public entrypoint simple (one HTTPS port), keeps stateful services on private networks, and isolates untrusted code execution from the main server process.
 
 ## Project Structure
 
