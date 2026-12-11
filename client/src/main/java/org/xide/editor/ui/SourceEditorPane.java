@@ -58,6 +58,10 @@ public final class SourceEditorPane extends JPanel {
 
 	private final Timer tabLoadMonitor = new Timer(100, event -> notifyWhenSelectedTabIsReady());
 
+	private final Runnable createFile;
+
+	private final Runnable openFolder;
+
 	private long editorGeneration;
 
 	public SourceEditorPane() {
@@ -78,6 +82,8 @@ public final class SourceEditorPane extends JPanel {
 		Objects.requireNonNull(createFile, "createFile");
 		Objects.requireNonNull(createFolder, "createFolder");
 		Objects.requireNonNull(openFolder, "openFolder");
+		this.createFile = createFile;
+		this.openFolder = openFolder;
 		EditorManager manager = EditorManager.getInstance();
 		if (manager == null) {
 			new EditorManager(createFile, createFolder, openFolder, SourceEditorPane::publishLanguageServerStatus);
@@ -91,11 +97,13 @@ public final class SourceEditorPane extends JPanel {
 		JTabbedPane tabs = manager.getJTabbedPane();
 		tabLoadMonitor.setRepeats(false);
 		tabSelectionListener = event -> {
+			installWelcomeScreen(tabs);
 			notifySelectedTabListeners();
 			tabLoadMonitor.restart();
 		};
 		tabs.addChangeListener(tabSelectionListener);
 		add(tabs, BorderLayout.CENTER);
+		installWelcomeScreen(tabs);
 		lspStatusLabel.setOpaque(true);
 		lspStatusLabel.setBorder(BorderFactory.createCompoundBorder(new ThemeBorder(1, 0, 0, 0),
 				BorderFactory.createEmptyBorder(4, 8, 4, 8)));
@@ -199,6 +207,13 @@ public final class SourceEditorPane extends JPanel {
 	 */
 	public void addSelectedTabListener(Consumer<EditorTab> listener) {
 		selectedTabListeners.add(Objects.requireNonNull(listener, "listener"));
+	}
+
+	private void installWelcomeScreen(JTabbedPane tabs) {
+		if (tabs.getTabCount() == 1 && "Welcome".equals(tabs.getTitleAt(0))
+				&& !EditorWelcomeScreen.COMPONENT_NAME.equals(tabs.getComponentAt(0).getName())) {
+			tabs.setComponentAt(0, EditorWelcomeScreen.create(openFolder, createFile));
+		}
 	}
 
 	private void updateLanguageServerStatus(LspStatus status) {

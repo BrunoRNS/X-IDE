@@ -44,11 +44,14 @@ public final class EditorWelcomeScreen {
 
 	private static final String DARK_LOGO_RESOURCE = "/org/xide/ui/logo-dark.png";
 
+	static final String COMPONENT_NAME = "xide-welcome-screen";
+
 	private EditorWelcomeScreen() {
 	}
 
 	public static JPanel create(Runnable openFolder, Runnable createFile) {
 		WelcomePanel welcomePanel = new WelcomePanel();
+		welcomePanel.setName(COMPONENT_NAME);
 		JPanel content = new JPanel(new GridBagLayout());
 		content.setOpaque(false);
 		content.setBorder(BorderFactory.createEmptyBorder(22, 28, 20, 28));
