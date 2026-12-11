@@ -249,6 +249,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Verify tag matches project version
+        shell: bash
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          project_version="$(tr -d '[:space:]' < VERSION)"
+          echo "Tag version: $tag_version"
+          echo "Project version: $project_version"
+          if [ "$tag_version" != "$project_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($project_version)."
+            exit 1
+          fi
+
       # Download all 8 client bundles.
       - name: Download client bundles
         uses: actions/download-artifact@v7
